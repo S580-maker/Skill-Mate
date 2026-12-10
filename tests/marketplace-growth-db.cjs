@@ -12,6 +12,7 @@ const users = {
   responder: "33333333-3333-4333-8333-333333333333",
   outsider: "44444444-4444-4444-8444-444444444444",
   admin: "55555555-5555-4555-8555-555555555555",
+  linkedAdmin: "66666666-6666-4666-8666-666666666666",
 };
 const sessions = Object.fromEntries(Object.entries(users).map(([key, id]) => [key, `a${id.slice(1)}`]));
 async function asUser(name, verified = true) {
@@ -19,12 +20,18 @@ async function asUser(name, verified = true) {
   await db.query("select set_config('request.jwt.claim.sub', $1, false), set_config('request.jwt.claim.role', 'authenticated', false), set_config('request.jwt.claim.session_id', $2, false)", [users[name], verified ? sessions[name] : "99999999-9999-4999-8999-999999999999"]);
   await db.exec("set role authenticated");
 }
+async function asServiceRole() {
+  await db.exec("reset role");
+  await db.query("select set_config('request.jwt.claim.role','service_role',false)");
+  await db.exec("set role service_role");
+}
 const rows = async (sql, args = []) => (await db.query(sql, args)).rows;
 async function rejects(sql, args, message) { await assert.rejects(db.query(sql, args), message); }
 async function main() {
   await db.exec(`
     create role anon; create role authenticated; create role service_role bypassrls;
     create schema auth; create schema storage; create schema realtime;
+    create schema vault; create schema cron; create schema net;
     create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     create function auth.role() returns text language sql stable as $$ select current_setting('request.jwt.claim.role',true) $$;
@@ -34,7 +41,26 @@ async function main() {
     create function storage.foldername(text) returns text[] language sql immutable as $$ select string_to_array($1,'/') $$;
     create table realtime.messages(id uuid,topic text);
     create function realtime.topic() returns text language sql stable as $$ select coalesce(current_setting('request.realtime.topic',true),'') $$;
-    grant usage on schema auth,storage,realtime,public to authenticated,anon,service_role;
+    create table vault.secrets(id uuid primary key default gen_random_uuid(),name text unique);
+    create table vault.decrypted_secrets(name text primary key,decrypted_secret text);
+    insert into vault.secrets(name) values('notify_secret');
+    insert into vault.decrypted_secrets(name,decrypted_secret) values('notify_secret','initial-secret');
+    create function vault.update_secret(secret_id uuid,new_secret text,new_name text,new_description text,new_key_id uuid)
+      returns void language plpgsql as $$
+      begin
+        update vault.secrets set name=coalesce(new_name,name) where id=secret_id;
+        update vault.decrypted_secrets set decrypted_secret=new_secret
+          where name=(select name from vault.secrets where id=secret_id);
+      end $$;
+    create table cron.job(jobid bigint generated always as identity primary key,jobname text,schedule text,command text);
+    create function cron.unschedule(p_jobid bigint) returns boolean language plpgsql as $$
+      begin delete from cron.job where jobid=p_jobid; return found; end $$;
+    create function cron.schedule(p_jobname text,p_schedule text,p_command text) returns bigint language plpgsql as $$
+      declare v_jobid bigint;
+      begin insert into cron.job(jobname,schedule,command) values(p_jobname,p_schedule,p_command) returning jobid into v_jobid; return v_jobid; end $$;
+    create function net.http_post(url text,body jsonb default '{}'::jsonb,params jsonb default '{}'::jsonb,headers jsonb default '{}'::jsonb,timeout_milliseconds integer default 1000)
+      returns bigint language sql as $$ select 1::bigint $$;
+    grant usage on schema auth,storage,realtime,vault,cron,net,public to authenticated,anon,service_role;
     grant execute on all functions in schema auth to authenticated,anon,service_role;
   `);
   await db.exec(fs.readFileSync(path.join(root, "supabase/schema.sql"), "utf8").replace("create extension if not exists pgcrypto;", ""));
@@ -61,12 +87,188 @@ async function main() {
   await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261115100000_booking_idempotency.sql"), "utf8"));
   await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261121100000_new_order_price_negotiation.sql"), "utf8"));
   await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261121120000_hot_path_scaling.sql"), "utf8"));
-  console.log("PASS all database migrations compile against PostgreSQL");
+  await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261210155925_admin_telegram_delivery_and_digest.sql"), "utf8"));
+  await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261210164752_admin_telegram_booking_actions.sql"), "utf8"));
+  await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261210175348_telegram_admin_onboarding.sql"), "utf8"));
+  console.log("PASS database migrations compile against PostgreSQL");
   for (const [name, id] of Object.entries(users)) {
     await db.query("insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)", [id, `${name}@example.test`, JSON.stringify({ full_name: name, university: name === "outsider" ? "Other University" : "University of Ghana" })]);
     await db.query("insert into public.verified_auth_sessions(session_id,user_id) values($1,$2)", [sessions[name], id]);
   }
   await db.query("update public.profiles set role='admin' where id=$1", [users.admin]);
+  await db.query("update public.profiles set role='admin' where id=$1", [users.linkedAdmin]);
+  await asServiceRole();
+  await db.query("insert into public.admin_recipients(chat_id,label) values (123,'Legacy admin'),(999,'Unlinked legacy chat')");
+
+  await asUser("admin");
+  await rejects(
+    "select public.create_telegram_owner_invitation(123,'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',$1,$2)",
+    [users.admin, sessions.admin],
+    /permission denied/,
+  );
+  await asServiceRole();
+  const ownerInvitation = (await rows(
+    "select public.create_telegram_owner_invitation($1,$2,$3,$4) as id",
+    [123, "a".repeat(64), users.admin, sessions.admin],
+  ))[0].id;
+  assert.ok(ownerInvitation);
+  assert.equal((await rows(
+    "select outcome from public.accept_telegram_admin_invitation($1,999,7001)",
+    ["a".repeat(64)],
+  ))[0].outcome, "invalid_invitation", "Owner pairing is bound to the intended Telegram ID");
+  const ownerAcceptance = (await rows(
+    "select outcome,role from public.accept_telegram_admin_invitation($1,123,7002)",
+    ["a".repeat(64)],
+  ))[0];
+  assert.deepEqual(ownerAcceptance, { outcome: "accepted", role: "owner" });
+  assert.equal((await rows("select profile_id from public.admin_users where telegram_user_id=123"))[0].profile_id, users.admin);
+  assert.equal((await rows("select is_active from public.admin_recipients where chat_id=123"))[0].is_active, true);
+  assert.equal((await rows("select is_active from public.admin_recipients where chat_id=999"))[0].is_active, false,
+    "Owner registration disables unlinked legacy notification recipients");
+  assert.equal((await rows("select public.telegram_admin_has_permission(123,'transfer_ownership') as allowed"))[0].allowed, true);
+  assert.equal((await rows("select public.telegram_admin_has_permission(123,'manage_admins') as allowed"))[0].allowed, true);
+  const ownerContext = (await rows(
+    "select * from public.telegram_admin_context(123,'manage_admins')",
+  ))[0];
+  assert.equal(ownerContext.registry_bootstrapped, true);
+  assert.equal(ownerContext.is_active_admin, true);
+  assert.equal(ownerContext.role, "owner");
+  assert.equal(ownerContext.permitted, true);
+
+  const adminInvitation = (await rows(
+    "select * from public.create_telegram_admin_invitation(123,234,'super_admin',$1,7101)",
+    ["b".repeat(64)],
+  ))[0];
+  assert.equal(adminInvitation.outcome, "created");
+  assert.equal((await rows(
+    "select * from public.create_telegram_admin_invitation(123,234,'super_admin',$1,7101)",
+    ["c".repeat(64)],
+  ))[0].outcome, "duplicate_update", "Repeated Telegram updates do not issue a second invitation");
+  assert.equal((await rows(
+    "select outcome from public.accept_telegram_admin_invitation($1,235,7102)",
+    ["b".repeat(64)],
+  ))[0].outcome, "invalid_invitation", "An invitation cannot be claimed by a different Telegram ID");
+  assert.deepEqual((await rows(
+    "select outcome,role from public.accept_telegram_admin_invitation($1,234,7103)",
+    ["b".repeat(64)],
+  ))[0], { outcome: "accepted", role: "super_admin" });
+  assert.equal((await rows(
+    "select outcome from public.accept_telegram_admin_invitation($1,234,7104)",
+    ["b".repeat(64)],
+  ))[0].outcome, "already_accepted", "Invitation acceptance is safe to replay for the same Telegram account");
+  assert.equal((await rows("select public.telegram_admin_has_permission(234,'manage_bookings') as allowed"))[0].allowed, true);
+  assert.equal((await rows("select public.telegram_admin_has_permission(234,'manage_admins') as allowed"))[0].allowed, false,
+    "Super Admins do not inherit Owner-only administrator-management permissions");
+  const superAdminContext = (await rows(
+    "select * from public.telegram_admin_context(234,'manage_admins')",
+  ))[0];
+  assert.equal(superAdminContext.is_active_admin, true);
+  assert.equal(superAdminContext.permitted, false);
+  assert.equal((await rows("select count(*)::int as count from public.list_telegram_admins(123)"))[0].count, 2);
+  assert.ok((await rows("select * from public.list_telegram_admin_audit_logs(234)")).length > 0);
+
+  const secondInvitation = (await rows(
+    "select * from public.create_telegram_admin_invitation(123,345,'super_admin',$1,7105)",
+    ["c".repeat(64)],
+  ))[0];
+  assert.equal(secondInvitation.outcome, "created");
+  assert.deepEqual((await rows(
+    "select outcome,role from public.accept_telegram_admin_invitation($1,345,7106)",
+    ["c".repeat(64)],
+  ))[0], { outcome: "accepted", role: "super_admin" });
+
+  await db.query(
+    "insert into public.admin_roles(role,description) values('restricted_ops','Restricted operations role')",
+  );
+  await db.query(
+    "insert into public.admin_role_permissions(role,permission) values('restricted_ops','manage_bookings')",
+  );
+  await rejects(
+    "select public.change_telegram_admin_role(234,345,'restricted_ops',7201)",
+    [],
+    /Only an Owner/,
+  );
+  assert.equal((await rows(
+    "select public.change_telegram_admin_role(123,345,'restricted_ops',7202) as outcome",
+  ))[0].outcome, "updated");
+  assert.equal((await rows("select public.telegram_admin_has_permission(345,'manage_bookings') as allowed"))[0].allowed, true);
+  assert.equal((await rows("select public.telegram_admin_has_permission(345,'view_admins') as allowed"))[0].allowed, false,
+    "A restricted role receives only explicitly granted permissions");
+  await rejects("select * from public.list_telegram_admins(345)", [], /cannot view the administrator list/);
+  await rejects("select * from public.list_telegram_admin_audit_logs(345)", [], /cannot view audit logs/);
+
+  const linkChallenge = "d".repeat(64);
+  assert.equal((await rows(
+    "select public.create_telegram_admin_link_challenge(234,$1,7301) as outcome",
+    [linkChallenge],
+  ))[0].outcome, "created");
+  const profileLink = (await rows(
+    "select outcome,telegram_user_id from public.complete_telegram_admin_profile_link($1,$2,$3)",
+    [linkChallenge, users.linkedAdmin, sessions.linkedAdmin],
+  ))[0];
+  assert.deepEqual(profileLink, { outcome: "linked", telegram_user_id: 234 });
+  assert.equal((await rows("select profile_id from public.admin_users where telegram_user_id=234"))[0].profile_id, users.linkedAdmin);
+  assert.equal((await rows(
+    "select outcome from public.complete_telegram_admin_profile_link($1,$2,$3)",
+    [linkChallenge, users.linkedAdmin, sessions.linkedAdmin],
+  ))[0].outcome, "invalid_or_expired", "Profile-link tokens are single-use");
+
+  assert.equal((await rows(
+    "select outcome from public.create_telegram_admin_invitation(123,456,'super_admin',$1,7351)",
+    ["e".repeat(64)],
+  ))[0].outcome, "created");
+  assert.equal((await rows(
+    "select public.revoke_telegram_admin(123,456,7352) as outcome",
+  ))[0].outcome, "invitation_revoked");
+  assert.equal((await rows(
+    "select outcome from public.accept_telegram_admin_invitation($1,456,7353)",
+    ["e".repeat(64)],
+  ))[0].outcome, "invalid_invitation", "Revoked invitations cannot be accepted");
+  await db.query(
+    "insert into public.admin_invitations(token_hash,intended_telegram_user_id,role,created_at,expires_at) values($1,567,'super_admin',now()-interval '2 hours',now()-interval '1 hour')",
+    ["f".repeat(64)],
+  );
+  assert.equal((await rows(
+    "select outcome from public.accept_telegram_admin_invitation($1,567,7354)",
+    ["f".repeat(64)],
+  ))[0].outcome, "invalid_invitation", "Expired invitations cannot be accepted");
+
+  await rejects(
+    "select public.revoke_telegram_admin(234,345,7401)",
+    [],
+    /Only an Owner/,
+  );
+  await rejects(
+    "select public.revoke_telegram_admin(123,123,7402)",
+    [],
+    /Owner cannot be revoked/,
+  );
+  assert.equal((await rows(
+    "select public.revoke_telegram_admin(123,345,7403) as outcome",
+  ))[0].outcome, "revoked");
+  assert.equal((await rows("select public.telegram_admin_has_permission(345,'manage_bookings') as allowed"))[0].allowed, false,
+    "Revocation removes permissions immediately");
+  assert.equal((await rows("select is_active from public.admin_recipients where chat_id=345"))[0].is_active, false,
+    "Revocation removes the administrator from notification delivery immediately");
+  assert.equal((await rows("select count(*)::int as count from public.admin_audit_logs where action in ('owner_registered','admin_invitation_accepted','admin_revoked','admin_role_changed','admin_profile_linked')"))[0].count, 6);
+  await rejects(
+    "select public.transfer_telegram_ownership(234,123,7501)",
+    [],
+    /Only the Owner/,
+  );
+  assert.equal((await rows(
+    "select public.transfer_telegram_ownership(123,234,7502) as outcome",
+  ))[0].outcome, "transferred");
+  assert.equal((await rows("select role from public.admin_users where telegram_user_id=123"))[0].role, "super_admin");
+  assert.equal((await rows("select role from public.admin_users where telegram_user_id=234"))[0].role, "owner");
+  assert.equal((await rows("select public.telegram_admin_has_permission(123,'transfer_ownership') as allowed"))[0].allowed, false);
+  assert.equal((await rows("select public.telegram_admin_has_permission(234,'transfer_ownership') as allowed"))[0].allowed, true);
+
+  await asUser("customer");
+  await rejects("select * from public.admin_users", [], /permission denied/);
+  await rejects("select * from public.admin_invitations", [], /permission denied/);
+  await asServiceRole();
+
   await asUser("provider");
   await db.exec("reset role"); // Seed the pre-existing listing; listing creation has its own RPC.
   const service = (await rows("insert into public.services(provider_id,title,category,description,price,currency,negotiation_mode) values($1,'Laptop care','Tech help','A full laptop cleaning and fan check.',50,'GHS','fixed') returning id", [users.provider]))[0].id;
@@ -84,6 +286,42 @@ async function main() {
   const makeBooking = async (hour) => (await rows("insert into public.bookings(service_id,customer_id,provider_id,scheduled_at,agreed_price,listed_price,currency) values($1,auth.uid(),$2,$3,50,50,'GHS') returning id", [service, users.provider, `${day}T${hour}:00Z`]))[0].id;
   await rejects("insert into public.bookings(service_id,customer_id,provider_id,scheduled_at,agreed_price,listed_price) values($1,auth.uid(),$2,$3,50,50)", [service, users.provider, `${day}T08:00:00Z`], /unavailable/);
   const first = await makeBooking("09:00");
+  await db.exec("reset role");
+  await db.query("select set_config('request.jwt.claim.role','service_role',false)");
+  await db.exec("set role service_role");
+  await db.query("insert into public.admin_recipients(chat_id,label) values (123,'Admin A'),(234,'Admin B') on conflict (chat_id) do update set label=excluded.label,is_active=true");
+  await rejects(
+    "insert into public.admin_recipients(chat_id,label) values (-100123,'Group chat')",
+    [],
+    /admin_recipients_private_chat_id_check/,
+  );
+  const firstAlert = (await rows(
+    "select id from public.admin_notifications where dedupe_key=$1",
+    [`booking_created:${first}`],
+  ))[0];
+  const recordBookingAction = async (action, actor, callbackId) => rows(
+    "select * from public.record_admin_booking_alert_action($1,$2,$3,$4,$5)",
+    [firstAlert.id, first, action, actor, callbackId],
+  );
+  assert.equal((await recordBookingAction("assigned", 123, "callback-assigned-1"))[0].outcome, "assigned");
+  const duplicateAssignment = (await recordBookingAction("assigned", 234, "callback-assigned-2"))[0];
+  assert.equal(duplicateAssignment.outcome, "already_assigned");
+  assert.equal(Number(duplicateAssignment.assigned_to_chat_id), 123);
+  assert.equal((await recordBookingAction("assigned", 123, "callback-assigned-1"))[0].outcome, "replayed");
+  assert.equal((await recordBookingAction("reviewed", 234, "callback-reviewed-1"))[0].outcome, "reviewed");
+  assert.equal((await recordBookingAction("reviewed", 123, "callback-reviewed-2"))[0].outcome, "already_reviewed");
+  assert.equal((await recordBookingAction("viewed", 123, "callback-viewed-1"))[0].outcome, "viewed");
+  await db.exec("reset role");
+  assert.equal((await rows("select status::text from public.bookings where id=$1", [first]))[0].status, "pending",
+    "reviewing the alert must not change the booking status");
+  await db.query("delete from public.admin_recipients where chat_id in (123,234)");
+  await asUser("admin");
+  await rejects(
+    "select * from public.record_admin_booking_alert_action($1,$2,'reviewed',123,'unauthorized-callback')",
+    [firstAlert.id, first],
+    /permission denied/,
+  );
+  await asUser("customer");
   assert.equal((await rows("select count(*)::int as count from public.booking_directory where id=$1", [first]))[0].count, 1, "the customer sees the new request in Sent bookings");
   await rejects(
     "insert into public.bookings(service_id,customer_id,provider_id,scheduled_at,agreed_price,listed_price,currency) values($1,auth.uid(),$2,$3,50,50,'GHS')",
@@ -924,5 +1162,84 @@ async function main() {
   await db.exec("reset role");
   assert.equal((await rows("select count(*)::integer as count from public.marketplace_journey_daily where event_day<current_date-90"))[0].count, 0);
   console.log("PASS activity aggregates deduplicate stages, reject private text, enforce admin reads and expire old data");
+
+  await db.exec("reset role");
+  await db.query("select set_config('request.jwt.claim.role','service_role',false)");
+  await db.exec("set role service_role");
+  await db.query("insert into public.admin_recipients(chat_id,label) values(123,'test admin one'),(234,'test admin two') on conflict (chat_id) do update set label=excluded.label,is_active=true");
+
+  await db.exec("reset role");
+  await db.exec(`
+    create or replace function net.http_post(
+      url text,body jsonb default '{}'::jsonb,params jsonb default '{}'::jsonb,
+      headers jsonb default '{}'::jsonb,timeout_milliseconds integer default 1000
+    ) returns bigint language plpgsql as $$
+    begin raise exception 'simulated network failure'; end $$;
+  `);
+  await db.exec("set role service_role");
+  await db.query("update public.paystack_payment_attempts set status='failed' where reference=$1", [retryPayment.reference]);
+  assert.equal((await rows(
+    "select status from public.paystack_payment_attempts where reference=$1",
+    [retryPayment.reference],
+  ))[0].status, "failed", "Telegram dispatch failures cannot roll back a payment update");
+  const paymentEventKeys = await rows(
+    "select dedupe_key from public.admin_notifications where dedupe_key like 'payment_issue:%:failed' order by dedupe_key",
+  );
+  assert.equal(paymentEventKeys.length, 2, "separate payment attempts create separate failure events");
+  assert.notEqual(paymentEventKeys[0].dedupe_key, paymentEventKeys[1].dedupe_key);
+
+  const bookingNotification = (await rows(
+    "select id from public.admin_notifications where dedupe_key=$1",
+    [`booking_created:${first}`],
+  ))[0];
+  const initialClaims = await rows(
+    "select * from public.claim_admin_notification_deliveries($1)",
+    [bookingNotification.id],
+  );
+  assert.equal(initialClaims.length, 2, "each active administrator receives an independent claim");
+  const deliveredClaim = initialClaims.find(claim => claim.chat_id === "123" || claim.chat_id === 123);
+  const retryClaim = initialClaims.find(claim => claim !== deliveredClaim);
+  assert.equal((await rows(
+    "select public.finish_admin_notification_delivery($1,$2,$3,'sent') as saved",
+    [bookingNotification.id, deliveredClaim.chat_id, deliveredClaim.claim_token],
+  ))[0].saved, true);
+  assert.equal((await rows(
+    "select public.finish_admin_notification_delivery($1,$2,$3,'retry','temporary failure',60) as saved",
+    [bookingNotification.id, retryClaim.chat_id, retryClaim.claim_token],
+  ))[0].saved, true);
+  await db.query(
+    "update public.admin_notification_deliveries set next_attempt_at=now() where notification_id=$1 and chat_id=$2",
+    [bookingNotification.id, retryClaim.chat_id],
+  );
+  const retryClaims = await rows(
+    "select * from public.claim_admin_notification_deliveries($1)",
+    [bookingNotification.id],
+  );
+  assert.deepEqual(retryClaims.map(claim => String(claim.chat_id)), [String(retryClaim.chat_id)],
+    "a retry only claims the administrator whose delivery failed");
+  assert.equal((await rows(
+    "select public.finish_admin_notification_delivery($1,$2,$3,'sent') as saved",
+    [bookingNotification.id, retryClaims[0].chat_id, retryClaims[0].claim_token],
+  ))[0].saved, true);
+  assert.equal((await rows(
+    "select status from public.admin_notifications where id=$1",
+    [bookingNotification.id],
+  ))[0].status, "sent");
+
+  const accraDay = (await rows("select (now() at time zone 'Africa/Accra')::date::text as day"))[0].day;
+  const digestId = (await rows("select public.queue_admin_daily_digest($1::date) as id", [accraDay]))[0].id;
+  assert.ok(digestId, "daily digest is queued from database metrics");
+  assert.equal((await rows("select public.queue_admin_daily_digest($1::date) as id", [accraDay]))[0].id, null,
+    "the daily digest is idempotent for each Accra day");
+  const digest = (await rows("select payload from public.admin_notifications where id=$1", [digestId]))[0].payload;
+  await db.exec("reset role");
+  assert.equal(Number(digest.bookings_received), Number((await rows(
+    "select count(*)::integer as count from public.bookings where created_at >= ($1::date::timestamp at time zone 'Africa/Accra') and created_at < (($1::date+1)::timestamp at time zone 'Africa/Accra')",
+    [accraDay],
+  ))[0].count));
+  assert.equal(Number(digest.pending_bookings), Number((await rows(
+    "select count(*)::integer as count from public.bookings where status='pending'",
+  ))[0].count));
+  console.log("PASS Telegram delivery retries, independent payment events, dispatch isolation and live-data daily digest");
 }
-main().catch(error => { console.error(error.message); process.exitCode = 1; }).finally(() => db.close());
+main().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => db.close());

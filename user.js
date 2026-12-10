@@ -823,7 +823,11 @@ function syncMessageChannels() {
             markConversationMessagesRead(chat.id).catch((error) => console.error("Could not mark Skill Flex messages as read.", error));
           }
         } else if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) {
-          console.warn(`Skill Flex chat realtime channel ${status.toLowerCase()}; fallback polling is enabled while it reconnects.`, chat.id, error || "");
+          console.warn("Skill Flex chat realtime channel status changed; fallback polling is enabled while it reconnects.", {
+            status: status.toLowerCase(),
+            chatId: chat.id,
+            error: error || "",
+          });
           retryMessageChannel(chat.id, channel);
         }
       });

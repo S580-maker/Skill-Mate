@@ -1,2 +1,8 @@
 [functions.push-notification-webhook]
 verify_jwt = false
+
+[functions.smooth-processor]
+verify_jwt = false
+
+[functions.hyper-handler]
+verify_jwt = true
