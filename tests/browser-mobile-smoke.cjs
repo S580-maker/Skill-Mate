@@ -47,7 +47,7 @@ window.fetch=async(url,options)=>{
   }
   return originalAuthFetch(url,options);
 };
-window.skillflexSupabase={auth:{onAuthStateChange(){},signUp:async(args)=>{window.__authCalls.push(args);return {data:{session:null}};},getSession:async()=>window.__googleSessionMissing?({data:{session:null},error:{message:"Auth session missing!"}}):({data:{session:{access_token:"google-access",refresh_token:"google-refresh",user:{id:"fixture",email:"student@example.test"}}},error:null}),setSession:async()=>{window.__setSessionCalls++;return {data:{session:{access_token:"verified-google-access",refresh_token:"verified-google-refresh",user:{id:"fixture",email:"student@example.test"}}},error:null};},signOut:async()=>{window.__googleSignOutCalls++;return {error:null};},signInWithOAuth:async(args)=>{window.__authCalls.push(args);return {};}}};
+window.skillflexSupabase={auth:{onAuthStateChange(callback){window.__authStateChange=callback;},signUp:async(args)=>{window.__authCalls.push(args);return {data:{session:null}};},getSession:async()=>window.__googleSessionMissing?({data:{session:null},error:{message:"Auth session missing!"}}):({data:{session:{access_token:"google-access",refresh_token:"google-refresh",user:{id:"fixture",email:"student@example.test"}}},error:null}),setSession:async()=>{window.__setSessionCalls++;return {data:{session:{access_token:"verified-google-access",refresh_token:"verified-google-refresh",user:{id:"fixture",email:"student@example.test"}}},error:null};},signOut:async()=>{window.__googleSignOutCalls++;return {error:null};},signInWithOAuth:async(args)=>{window.__authCalls.push(args);return {};}}};
 </script>`;
 const recoveryFixture = `<script>
 window.__recoveringPassword=true;
@@ -107,10 +107,11 @@ const server = http.createServer((req, res) => {
   catch { res.writeHead(404).end(); return; }
   if (name.endsWith(".html")) {
     content = content.replace(/<script[^>]*src="(?:https:[^"]+|\/assets\/vendor\/supabase-js-[^"]+|supabase-config.js|supabase-client.js[^"]*)"[^>]*><\/script>/g, "");
-    if (name === "login.html") content = content.replace('<script src="ghana-universities.js">', `${authFixture}<script src="ghana-universities.js">`);
-    // React page: an inline script at the end of <head> runs before the deferred module entry.
+    // React pages: an inline script runs before the deferred module entry. On
+    // login and onboarding it goes last in <body>, after the classic scripts it replaces.
+    if (name === "login.html") content = content.replace("</body>", `${authFixture}</body>`);
     if (name === "forgot-password.html") content = content.replace("</head>", `${recoveryFixture}</head>`);
-    if (name === "onboarding.html") content = content.replace('<script src="ghana-universities.js">', `${onboardingFixture}<script src="ghana-universities.js">`);
+    if (name === "onboarding.html") content = content.replace("</body>", `${onboardingFixture}</body>`);
   }
   if (name === "user.js") {
     content = content.replace(/const appSupabase = window\.(skill(?:flex|mate)Supabase);/, "let appSupabase = window.$1;");
@@ -263,7 +264,7 @@ async function main() {
     assert.equal(await evaluate('window.__authCalls[0].provider'), "google");
     assert.equal(await evaluate('new URL(window.__authCalls[0].options.redirectTo).pathname.endsWith("/login.html")'), true);
     assert.equal(await evaluate('new URL(window.__authCalls[0].options.redirectTo).searchParams.get("skillflex-google-otp")'), "1", "OAuth callback preserves the Google verification flow");
-    await evaluate('redirectForSession({access_token:"google-access",refresh_token:"google-refresh",expires_in:3600})');
+    await evaluate('__authStateChange("SIGNED_IN",{access_token:"google-access",refresh_token:"google-refresh",expires_in:3600})');
     await wait(100);
     assert.equal(await evaluate('window.__googleOtpCalls.length'), 1);
     assert.equal(await evaluate('window.__googleOtpCalls[0].authorization'), "Bearer google-access");
@@ -474,7 +475,7 @@ async function main() {
     await evaluate('sessionStorage.setItem("skillflex-google-otp-active","1")');
     await navigate("login.html?skillflex-google-otp=1");
     assert.equal(await evaluate('sessionStorage.getItem("skillflex-google-otp-active")'), null, "A new OAuth callback clears the stale active flag");
-    await evaluate('sessionStorage.setItem("skillflex-google-otp-pending","1");redirectForSession({access_token:"google-access",refresh_token:"google-refresh",expires_in:3600})');
+    await evaluate('sessionStorage.setItem("skillflex-google-otp-pending","1");__authStateChange("SIGNED_IN",{access_token:"google-access",refresh_token:"google-refresh",expires_in:3600})');
     await wait(100);
     assert.equal(await evaluate('sessionStorage.getItem("skillflex-google-otp-active")'), "1", "The active flag is restored only after starting a new challenge");
     assert.equal(await evaluate('window.__googleOtpCalls.length'), 1);
@@ -969,7 +970,7 @@ async function main() {
   await evaluate('document.querySelector("#auth-consent").checked=true;document.querySelector("#google-signin").click()');
   assert.equal(await evaluate('window.__authCalls[0].provider'), "google");
   assert.equal(await evaluate('new URL(window.__authCalls[0].options.redirectTo).pathname.endsWith("/login.html")'), true, "Google returns to the verification page before entering the app");
-  await evaluate('redirectForSession({access_token:"google-access",refresh_token:"google-refresh",expires_in:3600})');
+  await evaluate('__authStateChange("SIGNED_IN",{access_token:"google-access",refresh_token:"google-refresh",expires_in:3600})');
   await wait(100);
   assert.equal(await evaluate('window.__googleOtpCalls.length'), 1, "Google callback starts server-side email verification");
   assert.equal(await evaluate('window.__googleOtpCalls[0].authorization'), "Bearer google-access");

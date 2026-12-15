@@ -19,6 +19,33 @@ async function listFiles(directory, prefix = '') {
   return files;
 }
 
+// Writes each page's static markup into its empty containers (by id),
+// so content shows before and without JavaScript (see src/pages/mount.tsx).
+async function prerender(pages, createServer, logger) {
+  const server = await createServer({
+    configFile: path.join(root, 'vite.config.mts'), customLogger: logger,
+    server: { middlewareMode: true, hmr: false }, appType: 'custom',
+  });
+  try {
+    const { render } = await server.ssrLoadModule('/src/prerender.tsx');
+    for (const page of pages) {
+      const file = path.join(staging, page);
+      let html = await fs.readFile(file, 'utf8');
+      for (const [id, markup] of Object.entries(render(page))) {
+        const empty = new RegExp(`(<([a-z]+)\\b[^>]*\\bid="${id}"[^>]*>)(</\\2>)`);
+        if (!empty.test(html)) throw new Error(`${page} needs an empty element with id="${id}" to prerender into.`);
+        // React emits <link rel="preload"> for images with fetchPriority="high". Pages
+        // declare their preloads in <head>, so drop React's copy inside the container.
+        const body = markup.replace(/<link rel="preload"[^>]*\/>/g, '');
+        html = html.replace(empty, (_tag, open, _name, close) => open + body + close);
+      }
+      await fs.writeFile(file, html);
+    }
+  } finally {
+    await server.close();
+  }
+}
+
 async function buildReact() {
   const pages = listReactPages();
   if (!pages.length) {
@@ -26,7 +53,7 @@ async function buildReact() {
     return;
   }
   await fs.access(publicDir).catch(() => { throw new Error('Run scripts/build.cjs before scripts/build-react.cjs'); });
-  const { build, createLogger } = await import('vite');
+  const { build, createLogger, createServer } = await import('vite');
   // React pages still load classic scripts (theme.js, the vendored Supabase SDK)
   // on purpose; Vite's notice that it leaves them unbundled is expected.
   const logger = createLogger('warn');
@@ -34,6 +61,7 @@ async function buildReact() {
   logger.warn = (message, options) => { if (!message.includes('can\'t be bundled without type="module"')) warn(message, options); };
   await build({ configFile: path.join(root, 'vite.config.mts'), customLogger: logger });
   try {
+    await prerender(pages, createServer, logger);
     const files = await listFiles(staging);
     for (const file of files) {
       const target = path.join(publicDir, file);

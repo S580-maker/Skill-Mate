@@ -17,10 +17,13 @@ function friendlyResetError(error: { message?: string; code?: string }): string 
   return "We couldn’t update your password. Please try again.";
 }
 
+type ResetEnvironment = SkillflexWindow & Pick<Window, "setTimeout" | "location">;
+
 // Sets a new password from a Supabase recovery link. The Supabase client comes
 // from the classic scripts this page still loads (vendored SDK + supabase-client.js).
-export function ResetPage({ window: page = window as unknown as SkillflexWindow & Window }: { window?: SkillflexWindow & Pick<Window, "setTimeout" | "location"> }) {
-  const client = page.skillflexSupabase;
+// `window` is read only in effects and handlers, so the page also renders at build time.
+export function ResetPage({ window: environment }: { window?: ResetEnvironment }) {
+  const browser = () => environment ?? (window as unknown as ResetEnvironment);
   const password = useRef<HTMLInputElement>(null);
   const sessionReady = useRef(false);
   const [message, setMessage] = useState({ text: "", success: false });
@@ -28,6 +31,8 @@ export function ResetPage({ window: page = window as unknown as SkillflexWindow 
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    const page = browser();
+    const client = page.skillflexSupabase;
     if (!client) {
       setMessage({ text: page.skillflexSupabaseError || "Password reset is unavailable because Supabase is not connected.", success: false });
       setBlocked(true);
@@ -60,10 +65,13 @@ export function ResetPage({ window: page = window as unknown as SkillflexWindow 
       active = false;
       listener?.data?.subscription?.unsubscribe();
     };
-  }, [client, page]);
+    // The environment is fixed for the page's lifetime.
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const page = browser();
+    const client = page.skillflexSupabase;
     const input = password.current!;
     if (!client || !sessionReady.current) {
       setMessage({ text: invalidLink, success: false });

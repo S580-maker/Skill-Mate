@@ -97,8 +97,9 @@ Vitest covers the ES module path (`src/lib/theme.test.ts`, `src/lib/supabase-cli
 
 How a page is built:
 - The HTML keeps `<head>`, the skip link and an empty `<main id="main-content">`. React renders into that `<main>` (`src/pages/mount.tsx`), so the DOM matches the old page: same ids, classes and `hidden` attributes.
-- The first render is synchronous (`flushSync`), so it finishes before `DOMContentLoaded`, when `theme.js` wires the theme toggle and form-validation messages.
-- The stylesheets stay as `<link>` tags. Vite bundles them in the same order into one hashed file under `/react-assets/`.
+- The build prerenders each page's markup into its `<main>` (`src/prerender.tsx`, registry in `src/pages/registry.ts`), so content shows before and without JavaScript. A component must not read `window` during render.
+- In the browser, `createRoot` replaces that markup with the same tree synchronously (`flushSync`), before `DOMContentLoaded`, when `theme.js` wires the theme toggle and form-validation messages. This deliberately avoids hydration, which finishes asynchronously, so a click could arrive before handlers attach.
+- Each page links one stylesheet, `src/pages/<page>/styles.css`, which `@import`s the page's CSS files in the old `<link>` order. Vite inlines the imports into one hashed file under `/react-assets/`. (Phase 4 changed this; see there.)
 - `theme.js` stays a classic script in `<head>`. `reset.html` also keeps the SRI-pinned Supabase SDK, `supabase-config.js`, `api-client.js` and `supabase-client.js` as classic scripts, which run before the module entry. Moving React pages to npm Supabase is still a Phase 4 decision.
 - Text and code inputs are uncontrolled and read on submit, so autofill and scripted input behave as before.
 
@@ -109,23 +110,66 @@ Test changes:
 - `tests/auth-utils.test.js` checks that the React recovery page imports `src/lib/auth-utils`.
 - New: `src/pages/reset/ResetPage.test.tsx`.
 
+Found by hands-on testing after the first Phase 2 commit, and fixed:
+- `server.js` only served root files and `/assets/`, so `/react-assets/` returned 404 under Express (`npm start`). Vercel serves static files directly, so it was unaffected. `tests/production-build-check.cjs` now fetches every React page and bundle through the server, and checks that each page is prerendered.
+- With JavaScript off, React pages were blank. Prerendering fixes this.
+
 Verified:
 - `test:release`, `test:ui` (the full OTP recovery flow, twice), `test:landing` and `test:visual` pass.
+- Hands-on, in Chrome against the built Express server with its real CSP: no console errors; inline validation; recovery error path; the full code flow with real keystrokes (auto-advance, Backspace, arrows, letters ignored, wrong code, retry, resend countdown, 429 with `retry-after`); new-password hint, show/hide, mismatch, success and redirect; reset page with the real vendored SDK (expired link); theme toggle and its persistence; skip link and Tab order; all four pages readable without JavaScript.
 - The four pages' screenshots match fresh legacy screenshots pixel for pixel at 375, 768 and 1280 px, in light and dark. The only difference is one capture where the overlay scrollbar is visible.
 - The screenshots committed in `docs/modernization/screenshots` date from 2026-11-11 and predate the 2026-11-12 mobile 16px input rule, so they are no longer a valid baseline.
 
 `reset.js` and `forgot-password.js` are no longer loaded. They stay until Phase 7.
 
-### Phase 3: landing
+### Phase 3: landing (done)
 
-Migrate `landing.html`, including `landing.js`, `landing-motion.js`, `illustrations.js` and `auth-callback.js`. Run `test:landing` and `test:visual`, and diff screenshots against the current build.
+`landing.html` is a React page. Code lives in `src/pages/landing/`.
 
-### Phase 4: auth and onboarding
+How it differs from Phase 2:
+- The page has three containers, not one: `<header id="site-header">`, `<main id="main">` and `<footer id="site-footer">`. `mountPage` and the prerender registry now take a part per container id, and the build fills each empty element with that id. The DOM keeps the old ids and classes, so `landing-home.css` and the browser checks apply unchanged.
+- `landing.js` became React: the mobile menu (state, Escape with focus restore, outside click and focus, breakpoint change), FAQ exclusivity on native `<details>`, scroll reveals and the copyright year. Reveals stay imperative in a layout effect, because `reveal-pending` must only appear once JavaScript runs.
+- The header and main are separate React roots, and each runs its effects when it commits. So the scroll spy lives in `LandingMain`, which owns the sections, and passes the section in view to the header through a small external store (`useSyncExternalStore`). A first version observed the sections from the header and found none, because the header commits first.
+- Without JavaScript the menu button keeps `hidden` and the nav shows, as before.
+- `auth-callback.js` stays a classic, blocking script in `<head>`, so OAuth callbacks reach `/login.html` before anything renders. `illustrations.js` stays a classic deferred script that defines `<skillflex-illustration>`; it runs before the module entry. `landing-motion.js` and `aurora.js` were not loaded by the landing page and are unchanged.
+- React emits a `<link rel="preload">` for an image with `fetchPriority="high"`. The page already preloads the hero image in `<head>`, so the build removes React's copy from the containers.
 
-Migrate `login.html` (`auth.js`) and `onboarding.html`. This covers sign-in, sign-up, email OTP, Google OAuth and the Google 2FA OTP flow, which the commit `d7ffe23` recently fixed.
+Test changes:
+- `tests/browser-landing-smoke.cjs` (`test:landing`) now runs against `dist/server.js`; run `npm run build` first.
+- `tests/landing-page.test.js` checks that the source page loads its module entry. `tests/production-build-check.cjs` checks that the landing hero is prerendered, that no React container is left empty, and that there is one hero preload.
+- New: `src/pages/landing/Landing.test.tsx` (no-JavaScript markup, menu, FAQ exclusivity).
 
-- Port the matching tests to component tests: `auth-*`, `otp-session` and `password-recovery`.
-- `test:auth-network` must pass.
+Verified:
+- `test:release`, `test:landing` (layout at five widths, keyboard FAQs, mobile menu, reduced motion, no-JavaScript fallback), `test:landing -- --access-audit`, `test:ui` and `test:visual` pass.
+- Hands-on, in Chrome against the built Express server: an OAuth callback on `/` redirects to `/login.html` with its parameters; the mobile menu; outside click; link click; FAQ exclusivity; the scroll spy follows each section; every reveal clears while scrolling, and none is set with reduced motion; the hero illustration loads; no duplicate ids, failed requests or console errors.
+- Screenshots match fresh legacy screenshots pixel for pixel at 375, 768 and 1280 px, in light and dark, except the overlay-scrollbar strip at 375 px.
+
+`landing.js` is no longer loaded. It stays until Phase 7.
+
+### Phase 4: auth and onboarding (done)
+
+`login.html` (was `auth.js`) and `onboarding.html` (was `onboarding.js`) are React pages, in `src/pages/login/` and `src/pages/onboarding/`. This covers sign-in, sign-up, the recovery-link password form, email OTP, Google OAuth and the Google 2FA OTP flow.
+
+Decisions:
+- Supabase stays on the vendored, SRI-pinned SDK loaded by classic scripts (SDK, `supabase-config.js`, `api-client.js`, `supabase-client.js`) at the end of `<body>`. They run before the module entry and create `window.skillflexSupabase`. Moving to npm `@supabase/supabase-js` would change the session storage and auth timing of every page at once; it belongs with Phase 5, when the dashboard (the last page using the SDK this way) moves too, or with Phase 7.
+- The pages import `auth-utils`, `ghana-universities` and `service-form-utils` from `src/lib` instead of loading their generated globals.
+- The page keeps every flag of the old script (in-flight submit, redirect started, Google and restored-session OTP started, the accepted-but-unsynced session) as refs, so double submits, repeated auth events and the retry without spending the code again behave as before.
+- The six-digit code screen is shared with the recovery page: `src/components/otp.tsx` holds the digit inputs (filtering, auto-advance, Backspace and arrows, paste), the resend countdown and the error shake. Sign-in submits a complete code automatically; recovery does not, as before.
+
+Stylesheet fix (all React pages): Vite turned each page's `<link>` stylesheets into CSS chunks shared between pages and loaded them in chunk order. On onboarding the shared `user.css`/`auth.css`/`typography.css` chunk loaded after `app-refresh.css`, which changed the cascade (inputs 46 px instead of 46.8 px, the card 1–3 px higher). Earlier pages matched only because their chunk order happened to agree. Each page now links a single `src/pages/<page>/styles.css` that imports its CSS in the old order, and `tests/production-build-check.cjs` fails if a React page links more than one stylesheet.
+
+Test changes:
+- `tests/auth-access.test.js` ran slices of `auth.js` in a VM. It is replaced by `src/pages/login/LoginPage.test.tsx`, which covers the same cases on the real component (OTP inputs and auto-submit, wrong code, retry without re-verifying, resend and cooldown, elapsed-time countdown, restored session needing OTP, modes, tab keys, university list, duplicate submits, sign-up before session) plus the Google consent gate. New: `src/pages/onboarding/OnboardingPage.test.tsx`.
+- `otp-session`, `password-recovery` and `auth-input-validation` test the server routes, so they stay as they are.
+- `browser-mobile-smoke.cjs` injects the login and onboarding fixtures before `</body>`, and starts the Google OTP step through the fixture client's `onAuthStateChange` callback (the path a real Google return takes) instead of calling the old script's global `redirectForSession`.
+- `landing-page.test.js` and `auth-utils.test.js` check the React sources and entries; `production-build-check.cjs` checks that the sign-in and onboarding forms are prerendered.
+
+Verified:
+- `test:release`, `test:auth-network`, `test:ui`, `test:landing`, `test:visual` and `tests/browser-mobile-smoke.cjs` (sign-up OTP, Google OTP gate, stale and missing Google callbacks, onboarding save) pass.
+- Hands-on, in Chrome against the built Express server: tab keys, mode URLs and titles, password hint and show/hide, native validation, Google consent gate, server error path, OTP auto-submit, wrong code with shake, reset and focus, accepted code with the real SDK failing `setSession` (retry does not call `/api/auth/verify` again), back to sign in, resend countdown and a 429 with `retry-after`, recovery mismatch, onboarding without a session returns to sign-in, both pages readable without JavaScript, no duplicate ids, no page errors.
+- Sign-in, sign-up, onboarding and recovery match Phase 3 screenshots pixel for pixel at 375, 768 and 1280 px, in light and dark; landing, privacy, terms and reset still match their legacy screenshots.
+
+`auth.js`, `onboarding.js`, `auth-utils.js` and `ghana-universities.js` are no longer loaded by any page. They stay until Phase 7.
 
 ### Phase 5: student dashboard
 
@@ -148,6 +192,20 @@ Feature order inside one page:
 - Port each feature's source-text tests (`dashboard-improvements`, `price-*`, `chat-*` and others) to component tests in that feature's PR.
 
 Decide about TanStack Query here, before step 4.
+
+#### Phase 5 progress
+
+Step 1, the dashboard shell (done, not live). `src/dashboard/` holds:
+- `session.ts`: the startup gate from `bootstrapStudentApp` and `loadAccountProfile`. It checks the session (3-second timeout), secures the server session (OTP-required goes to `login.html?verify=required`), reads the profile while dropping optional columns an older database lacks, marks finished email sign-ups as onboarded, and sends unfinished profiles to onboarding. Auth events clear the server session on sign-out and resync refreshed tokens.
+- `Dashboard.tsx`: the startup loading screen (route skeleton from `loading-ui.js`, delayed progress panel, stored load estimate, failure screen with retry), the top bar, sidebar, account menu and mobile bar with the same markup, and hash routing (`#profile` alias, titles, `aria-current`, mobile tab mapping, focus on the section heading, scroll position kept in history state and restored on Back). Also the mobile sidebar (Escape, backdrop, focus trap, closes on navigation) and sign-out.
+- `actions.tsx`: the toast and the long-action progress panel (`runAction`), ready for the feature steps.
+- The sections are placeholders with their old headings until each feature moves.
+
+The dev-only entry is `dev/dashboard.html`. Run `npm run dev` (Express) and `npm run dev:web`, then open `/dev/dashboard.html`. Set `API_ORIGIN` when Express is not on port 3000. Neither build scans `dev/`, and Express does not serve it, so production still runs `index.html` with `user.js`.
+
+Verified: component tests for the session gate and the shell, `test:release`, and a layout comparison against `index.html` in Chrome at 1280 and 390 px. The shell boxes match; the only offsets are the 15 px scrollbar, which the short placeholder sections do not show.
+
+Next steps, one feature each: marketplace (Discover, search, saved), bookings, messages, listings and services, earnings and payouts, profile and settings, requests and activity.
 
 ### Phase 6: admin
 

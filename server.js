@@ -153,7 +153,8 @@ app.use((request, response, next) => {
   // encoded separator can turn /assets/..%2fserver.js into a private root file.
   const pathname = path.posix.normalize(decodeURIComponent(request.path).replaceAll("\\", "/"));
   const publicFile = /^\/[\w-]+\.(?:html|css|js|svg|ico|webmanifest)$/i.test(pathname) && pathname.toLowerCase() !== "/server.js";
-  const publicAsset = pathname.startsWith("/assets/");
+  // /react-assets/ holds the hashed bundles Vite builds for React pages.
+  const publicAsset = pathname.startsWith("/assets/") || pathname.startsWith("/react-assets/");
   if (!publicFile && !publicAsset) {
     return response.sendStatus(404);
   }
