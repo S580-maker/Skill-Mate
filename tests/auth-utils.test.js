@@ -21,13 +21,10 @@ test("getResendRetryDelay prefers retry-after, then ratelimit-reset, then the er
 });
 
 test("sign-in and recovery pages load the shared helpers instead of redefining them", () => {
-  for (const [page, script] of [["login.html", "auth.js"]]) {
-    const html = fs.readFileSync(path.join(root, page), "utf8");
-    assert.ok(html.indexOf("auth-utils.js") !== -1 && html.indexOf("auth-utils.js") < html.indexOf(script), `${page} loads auth-utils.js first`);
-    assert.doesNotMatch(fs.readFileSync(path.join(root, script), "utf8"), /function (maskEmail|getResendRetryDelay)\b/);
+  // Both are React pages: they import the shared module instead of a global.
+  for (const page of ["src/pages/login/LoginPage.tsx", "src/pages/forgot-password/ForgotPasswordPage.tsx"]) {
+    const source = fs.readFileSync(path.join(root, page), "utf8");
+    assert.match(source, /from "\.\.\/\.\.\/lib\/auth-utils"/, page);
+    assert.doesNotMatch(source, /function (maskEmail|getResendRetryDelay)\b/, page);
   }
-  // The React recovery page imports the shared module instead of a global.
-  const recovery = fs.readFileSync(path.join(root, "src/pages/forgot-password/ForgotPasswordPage.tsx"), "utf8");
-  assert.match(recovery, /from "\.\.\/\.\.\/lib\/auth-utils"/);
-  assert.doesNotMatch(recovery, /function (maskEmail|getResendRetryDelay)\b/);
 });

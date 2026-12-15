@@ -19,8 +19,10 @@ test("public homepage serves without a session while existing app routes remain 
     assert.match(html, /<script type="module" src="\/src\/pages\/landing\/main\.tsx"><\/script>/);
     assert.doesNotMatch(html, /src="[^\"]*(?:auth\.js|supabase|user\.js)/);
     for (const [route, marker] of [
-      ["/login.html", 'id="auth-form"'],
-      ["/login.html?mode=signup", 'id="signup-tab"'],
+      // React page: the source shell loads its entry; the build prerenders the form
+      // (checked in tests/production-build-check.cjs).
+      ["/login.html", 'src="/src/pages/login/main.tsx"'],
+      ["/login.html?mode=signup", 'src="/src/pages/login/main.tsx"'],
       ["/index.html", 'id="app-shell"'],
       ["/privacy.html", "Privacy"],
       ["/terms.html", "Terms"],
@@ -44,7 +46,9 @@ test("public homepage serves without a session while existing app routes remain 
     }
     // The noticeboard redesign replaced the ambient aurora backgrounds.
     assert.equal((html.match(/data-aurora/g) || []).length, 0);
-    assert.match(html, /landing-home\.css/);
+    // The page's single stylesheet entry imports landing-home.css.
+    assert.match(html, /href="\/src\/pages\/landing\/styles\.css"/);
+    assert.match(fs.readFileSync(path.join(__dirname, "../src/pages/landing/styles.css"), "utf8"), /@import "\/landing-home\.css";/);
     assert.equal((await fetch(base + "/landing-home.css")).status, 200);
     const aurora = await (await fetch(base + "/aurora.css")).text();
     assert.match(aurora, /pointer-events:none/);

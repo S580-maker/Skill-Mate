@@ -99,7 +99,7 @@ How a page is built:
 - The HTML keeps `<head>`, the skip link and an empty `<main id="main-content">`. React renders into that `<main>` (`src/pages/mount.tsx`), so the DOM matches the old page: same ids, classes and `hidden` attributes.
 - The build prerenders each page's markup into its `<main>` (`src/prerender.tsx`, registry in `src/pages/registry.ts`), so content shows before and without JavaScript. A component must not read `window` during render.
 - In the browser, `createRoot` replaces that markup with the same tree synchronously (`flushSync`), before `DOMContentLoaded`, when `theme.js` wires the theme toggle and form-validation messages. This deliberately avoids hydration, which finishes asynchronously, so a click could arrive before handlers attach.
-- The stylesheets stay as `<link>` tags. Vite bundles them in the same order into one hashed file under `/react-assets/`.
+- Each page links one stylesheet, `src/pages/<page>/styles.css`, which `@import`s the page's CSS files in the old `<link>` order. Vite inlines the imports into one hashed file under `/react-assets/`. (Phase 4 changed this; see there.)
 - `theme.js` stays a classic script in `<head>`. `reset.html` also keeps the SRI-pinned Supabase SDK, `supabase-config.js`, `api-client.js` and `supabase-client.js` as classic scripts, which run before the module entry. Moving React pages to npm Supabase is still a Phase 4 decision.
 - Text and code inputs are uncontrolled and read on submit, so autofill and scripted input behave as before.
 
@@ -146,12 +146,30 @@ Verified:
 
 `landing.js` is no longer loaded. It stays until Phase 7.
 
-### Phase 4: auth and onboarding
+### Phase 4: auth and onboarding (done)
 
-Migrate `login.html` (`auth.js`) and `onboarding.html`. This covers sign-in, sign-up, email OTP, Google OAuth and the Google 2FA OTP flow, which the commit `d7ffe23` recently fixed.
+`login.html` (was `auth.js`) and `onboarding.html` (was `onboarding.js`) are React pages, in `src/pages/login/` and `src/pages/onboarding/`. This covers sign-in, sign-up, the recovery-link password form, email OTP, Google OAuth and the Google 2FA OTP flow.
 
-- Port the matching tests to component tests: `auth-*`, `otp-session` and `password-recovery`.
-- `test:auth-network` must pass.
+Decisions:
+- Supabase stays on the vendored, SRI-pinned SDK loaded by classic scripts (SDK, `supabase-config.js`, `api-client.js`, `supabase-client.js`) at the end of `<body>`. They run before the module entry and create `window.skillflexSupabase`. Moving to npm `@supabase/supabase-js` would change the session storage and auth timing of every page at once; it belongs with Phase 5, when the dashboard (the last page using the SDK this way) moves too, or with Phase 7.
+- The pages import `auth-utils`, `ghana-universities` and `service-form-utils` from `src/lib` instead of loading their generated globals.
+- The page keeps every flag of the old script (in-flight submit, redirect started, Google and restored-session OTP started, the accepted-but-unsynced session) as refs, so double submits, repeated auth events and the retry without spending the code again behave as before.
+- The six-digit code screen is shared with the recovery page: `src/components/otp.tsx` holds the digit inputs (filtering, auto-advance, Backspace and arrows, paste), the resend countdown and the error shake. Sign-in submits a complete code automatically; recovery does not, as before.
+
+Stylesheet fix (all React pages): Vite turned each page's `<link>` stylesheets into CSS chunks shared between pages and loaded them in chunk order. On onboarding the shared `user.css`/`auth.css`/`typography.css` chunk loaded after `app-refresh.css`, which changed the cascade (inputs 46 px instead of 46.8 px, the card 1–3 px higher). Earlier pages matched only because their chunk order happened to agree. Each page now links a single `src/pages/<page>/styles.css` that imports its CSS in the old order, and `tests/production-build-check.cjs` fails if a React page links more than one stylesheet.
+
+Test changes:
+- `tests/auth-access.test.js` ran slices of `auth.js` in a VM. It is replaced by `src/pages/login/LoginPage.test.tsx`, which covers the same cases on the real component (OTP inputs and auto-submit, wrong code, retry without re-verifying, resend and cooldown, elapsed-time countdown, restored session needing OTP, modes, tab keys, university list, duplicate submits, sign-up before session) plus the Google consent gate. New: `src/pages/onboarding/OnboardingPage.test.tsx`.
+- `otp-session`, `password-recovery` and `auth-input-validation` test the server routes, so they stay as they are.
+- `browser-mobile-smoke.cjs` injects the login and onboarding fixtures before `</body>`, and starts the Google OTP step through the fixture client's `onAuthStateChange` callback (the path a real Google return takes) instead of calling the old script's global `redirectForSession`.
+- `landing-page.test.js` and `auth-utils.test.js` check the React sources and entries; `production-build-check.cjs` checks that the sign-in and onboarding forms are prerendered.
+
+Verified:
+- `test:release`, `test:auth-network`, `test:ui`, `test:landing`, `test:visual` and `tests/browser-mobile-smoke.cjs` (sign-up OTP, Google OTP gate, stale and missing Google callbacks, onboarding save) pass.
+- Hands-on, in Chrome against the built Express server: tab keys, mode URLs and titles, password hint and show/hide, native validation, Google consent gate, server error path, OTP auto-submit, wrong code with shake, reset and focus, accepted code with the real SDK failing `setSession` (retry does not call `/api/auth/verify` again), back to sign in, resend countdown and a 429 with `retry-after`, recovery mismatch, onboarding without a session returns to sign-in, both pages readable without JavaScript, no duplicate ids, no page errors.
+- Sign-in, sign-up, onboarding and recovery match Phase 3 screenshots pixel for pixel at 375, 768 and 1280 px, in light and dark; landing, privacy, terms and reset still match their legacy screenshots.
+
+`auth.js`, `onboarding.js`, `auth-utils.js` and `ghana-universities.js` are no longer loaded by any page. They stay until Phase 7.
 
 ### Phase 5: student dashboard
 

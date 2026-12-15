@@ -1,6 +1,8 @@
 import type { ComponentType } from "react";
 import { ForgotPasswordPage } from "./forgot-password/ForgotPasswordPage";
 import { LandingFooter, LandingHeader, LandingMain } from "./landing/Landing";
+import { LoginPage } from "./login/LoginPage";
+import { OnboardingPage } from "./onboarding/OnboardingPage";
 import { PrivacyPage } from "./privacy/PrivacyPage";
 import { ResetPage } from "./reset/ResetPage";
 import { TermsPage } from "./terms/TermsPage";
@@ -11,6 +13,8 @@ import { TermsPage } from "./terms/TermsPage";
 export const pages: Record<string, Record<string, ComponentType>> = {
   "forgot-password.html": { "main-content": ForgotPasswordPage },
   "landing.html": { "site-header": LandingHeader, main: LandingMain, "site-footer": LandingFooter },
+  "login.html": { "main-content": LoginPage },
+  "onboarding.html": { "main-content": OnboardingPage },
   "privacy.html": { "main-content": PrivacyPage },
   "reset.html": { "main-content": ResetPage },
   "terms.html": { "main-content": TermsPage },

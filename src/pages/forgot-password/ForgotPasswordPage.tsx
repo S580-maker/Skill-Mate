@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { AuthShowcase, ThemeToggle } from "../../components/AuthShowcase";
+import { OTP_DIGITS, OtpMark, useErrorShake, useOtpDigits, useResendCountdown } from "../../components/otp";
 import { PasswordInput } from "../../components/PasswordInput";
 import { SubmitButton } from "../../components/SubmitButton";
 import { getResendRetryDelay, maskEmail, requestAuth } from "../../lib/auth-utils";
@@ -8,7 +9,6 @@ import { getResendRetryDelay, maskEmail, requestAuth } from "../../lib/auth-util
 type Message = { text: string; success: boolean };
 type Result = { error?: string; message?: string; recoveryStarted?: boolean; recovery?: boolean };
 
-const DIGITS = 6;
 const noMessage: Message = { text: "", success: false };
 const jsonRequest = (method: string, body: unknown): RequestInit => ({
   method, headers: { "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify(body),
@@ -34,18 +34,14 @@ export function ForgotPasswordPage() {
   const [maskedEmail, setMaskedEmail] = useState("");
 
   const otp = useRef<HTMLElement>(null);
-  const digits = useRef<(HTMLInputElement | null)[]>([]);
   const codeSubmitting = useRef(false);
-  const [codeComplete, setCodeComplete] = useState(false);
   const [codeBusy, setCodeBusy] = useState(false);
   const [codeVerified, setCodeVerified] = useState(false);
   const [digitsDisabled, setDigitsDisabled] = useState(false);
   const [otpStatus, setOtpStatus] = useState<"" | "is-error" | "is-success">("");
-  const [errorTick, setErrorTick] = useState(0);
   const [codeMessage, setCodeMessage] = useState(noMessage);
-
-  const countdownTimer = useRef<number | undefined>(undefined);
-  const [resend, setResend] = useState({ disabled: true, busy: false, prefixHidden: false, text: "0:30" });
+  const shake = useErrorShake(otp);
+  const { resend, setResend, start: startCountdown, stop: stopCountdown } = useResendCountdown();
 
   const password = useRef<HTMLInputElement>(null);
   const confirmPassword = useRef<HTMLInputElement>(null);
@@ -54,59 +50,11 @@ export function ForgotPasswordPage() {
   const [passwordDone, setPasswordDone] = useState(false);
   const [passwordMessage, setPasswordMessage] = useState(noMessage);
 
-  useEffect(() => () => window.clearInterval(countdownTimer.current), []);
-  // Restart the shake animation on every failed attempt, not only the first.
-  useLayoutEffect(() => {
-    if (!errorTick || !otp.current) return;
-    otp.current.classList.remove("is-error");
-    void otp.current.offsetWidth;
-    otp.current.classList.add("is-error");
-  }, [errorTick]);
-
-  const inputs = () => digits.current.filter((input): input is HTMLInputElement => Boolean(input));
-  const code = () => inputs().map(input => input.value).join("");
-  const updateCodeComplete = () => setCodeComplete(/^\d{6}$/.test(code()));
-
-  function animateDigit(input: HTMLInputElement) {
-    input.classList.remove("otp-digit-entered");
-    void input.offsetWidth;
-    input.classList.add("otp-digit-entered");
-  }
-
   function clearCodeError() {
     setOtpStatus(status => status === "is-error" ? "" : status);
     setCodeMessage(noMessage);
   }
-
-  function fillCode(value: string, startIndex = 0) {
-    [...value].forEach((digit, offset) => {
-      const input = inputs()[startIndex + offset];
-      if (!input) return;
-      input.value = digit;
-      animateDigit(input);
-    });
-    updateCodeComplete();
-  }
-
-  function stopCountdown() {
-    window.clearInterval(countdownTimer.current);
-  }
-
-  function startCountdown(seconds = 30) {
-    stopCountdown();
-    const deadline = Date.now() + Math.max(0, Number(seconds) || 0) * 1000;
-    const update = () => {
-      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-      if (remaining <= 0) {
-        stopCountdown();
-        setResend({ disabled: false, busy: false, prefixHidden: true, text: "Resend code" });
-        return;
-      }
-      setResend({ disabled: true, busy: false, prefixHidden: false, text: `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}` });
-    };
-    update();
-    countdownTimer.current = window.setInterval(update, 1000);
-  }
+  const digits = useOtpDigits({ onEdit: clearCodeError });
 
   async function submitEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -124,7 +72,7 @@ export function ForgotPasswordPage() {
         setHidden(state => ({ ...state, email: false, otp: true }));
         return;
       }
-      inputs().forEach(input => { input.value = ""; });
+      digits.reset();
       flushSync(() => {
         setEmailMessage({ text: result.message || "", success: true });
         setHeading({ title: "Verify your email", intro: "Enter the six-digit code to confirm your email before resetting your password." });
@@ -133,10 +81,9 @@ export function ForgotPasswordPage() {
         setDigitsDisabled(false);
         setOtpStatus("");
         setCodeMessage(noMessage);
-        setCodeComplete(false);
       });
       startCountdown();
-      inputs()[0]?.focus();
+      digits.inputs()[0]?.focus();
     } catch (error) {
       console.error("Could not start Skill Flex password recovery.", error);
       setEmailMessage({ text: errorText(error) || "Could not start password recovery. Please try again.", success: false });
@@ -146,52 +93,13 @@ export function ForgotPasswordPage() {
     }
   }
 
-  function onDigitInput(index: number) {
-    const all = inputs();
-    const input = all[index];
-    const value = input.value.replace(/\D/g, "");
-    if (value.length > 1) {
-      const startIndex = index === 0 ? 0 : index;
-      fillCode(value.slice(0, all.length - startIndex), startIndex);
-      all[Math.min(startIndex + value.length, all.length) - 1]?.focus();
-      clearCodeError();
-      return;
-    }
-    input.value = value.slice(-1);
-    if (input.value) {
-      animateDigit(input);
-      all[index + 1]?.focus();
-    }
-    clearCodeError();
-    updateCodeComplete();
-  }
-
-  function onDigitKeyDown(index: number, event: KeyboardEvent<HTMLInputElement>) {
-    const all = inputs();
-    if (event.key === "Backspace" && !all[index].value && index > 0) all[index - 1].focus();
-    if (event.key === "ArrowLeft" && index > 0) all[index - 1].focus();
-    if (event.key === "ArrowRight" && index < all.length - 1) all[index + 1].focus();
-  }
-
-  function onDigitPaste(index: number, event: ClipboardEvent<HTMLInputElement>) {
-    const all = inputs();
-    const value = event.clipboardData.getData("text").replace(/\D/g, "").slice(0, all.length);
-    if (!value) return;
-    event.preventDefault();
-    clearCodeError();
-    const startIndex = value.length === all.length ? 0 : index;
-    if (startIndex + value.length > all.length) return;
-    fillCode(value, startIndex);
-    all[Math.min(startIndex + value.length, all.length) - 1].focus();
-  }
-
   async function submitCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (codeSubmitting.current) return;
-    const value = code();
+    const value = digits.code();
     if (!/^\d{6}$/.test(value)) {
       setCodeMessage({ text: "Enter all six digits to continue.", success: false });
-      inputs().find(input => !input.value)?.focus();
+      digits.inputs().find(input => !input.value)?.focus();
       return;
     }
     codeSubmitting.current = true;
@@ -220,7 +128,7 @@ export function ForgotPasswordPage() {
       console.error("Could not verify the Skill Flex password recovery code.", error);
       const message = errorText(error);
       setOtpStatus("is-error");
-      setErrorTick(tick => tick + 1);
+      shake();
       setCodeMessage({ text: message || "Could not verify your code. Please try again.", success: false });
       setDigitsDisabled(false);
       const lower = message.toLowerCase();
@@ -231,7 +139,7 @@ export function ForgotPasswordPage() {
     } finally {
       codeSubmitting.current = false;
       setCodeBusy(false);
-      if (!verified) updateCodeComplete();
+      if (!verified) digits.refreshComplete();
     }
   }
 
@@ -312,22 +220,15 @@ export function ForgotPasswordPage() {
             <p className={messageClass(emailMessage)} id="recovery-message" role="status" aria-live="polite">{emailMessage.text}</p>
           </form>
           <section ref={otp} className={`auth-otp recovery-otp${otpStatus ? ` ${otpStatus}` : ""}`} id="recovery-otp" aria-labelledby="recovery-otp-title" hidden={hidden.otp}>
-            <div className="auth-otp-mark" aria-hidden="true">
-              <svg className="auth-otp-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3" /></svg>
-              <svg className="auth-otp-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></svg>
-            </div>
+            <OtpMark />
             <h2 id="recovery-otp-title">Verify your email</h2>
             <p className="auth-otp-copy">Enter the 6-digit code we sent to <strong id="recovery-otp-email">{maskedEmail}</strong></p>
             <form id="recovery-code-form" noValidate onSubmit={submitCode}>
               <div className="auth-otp-inputs recovery-otp-inputs" role="group" aria-label="Six-digit password recovery code">
-                {Array.from({ length: DIGITS }, (_, index) => (
-                  <input key={index} ref={input => { digits.current[index] = input; }} aria-label={`Digit ${index + 1}`} inputMode="numeric"
-                    autoComplete={index === 0 ? "one-time-code" : undefined} maxLength={1} pattern="[0-9]" required disabled={digitsDisabled}
-                    onInput={() => onDigitInput(index)} onKeyDown={event => onDigitKeyDown(index, event)} onPaste={event => onDigitPaste(index, event)} />
-                ))}
+                {Array.from({ length: OTP_DIGITS }, (_, index) => <input key={index} {...digits.digitProps(index)} disabled={digitsDisabled} />)}
               </div>
               <p className={messageClass(codeMessage)} id="recovery-code-message" role="status" aria-live="polite">{codeMessage.text}</p>
-              <SubmitButton id="recovery-verify" labelId="recovery-verify-label" label={verifyLabel} busy={codeBusy && !codeVerified} disabled={codeBusy || !codeComplete} />
+              <SubmitButton id="recovery-verify" labelId="recovery-verify-label" label={verifyLabel} busy={codeBusy && !codeVerified} disabled={codeBusy || !digits.complete} />
             </form>
             <div className="auth-otp-resend">
               <span>Didn’t get a code?</span>

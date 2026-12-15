@@ -46,7 +46,11 @@ const { start } = require('./support/loading-harness.cjs');
       assert.match(html, /<script type="module" crossorigin src="\/react-assets\//, `${page} loads its built entry`);
       assert.match(html, /<main id="[^"]+"[^>]*><[a-z]/, `${page} is prerendered, so it has content without JavaScript`);
       assert.doesNotMatch(html, /<([a-z]+) [^>]*\bid="[^"]+"[^>]*><\/\1>\s*<\/body>|<(header|main|footer)\b[^>]*><\/\2>/, `${page} has no empty React container`);
+      // One stylesheet per page: CSS chunks shared between pages reorder the cascade.
+      assert.equal((html.match(/<link rel="stylesheet"/g) || []).length, 1, `${page} links one stylesheet`);
       if (page === 'landing.html') assert.match(html, /id="hero-title"/, 'landing hero is in the HTML');
+      if (page === 'login.html') assert.match(html, /id="auth-form"[\s\S]*id="signup-tab"|id="signup-tab"[\s\S]*id="auth-form"/, 'sign-in form is in the HTML');
+      if (page === 'onboarding.html') assert.match(html, /id="onboarding-form"/, 'onboarding form is in the HTML');
       if (page === 'landing.html') assert.equal((html.match(/<link rel="preload"[^>]*onboarding\.svg/g) || []).length, 1, 'one hero image preload, in <head>');
     }
     for (const file of fs.readdirSync(path.join(dist, 'public', 'react-assets'))) {
