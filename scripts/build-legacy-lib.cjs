@@ -8,6 +8,8 @@ const esbuild = require('esbuild');
 
 const root = path.resolve(__dirname, '..');
 // root: the expression each original file used for its global object.
+// global: the library global it exposes. run: instead of a global, a page
+// script calls this export with root as soon as it loads.
 const windowOrGlobal = 'typeof window === "undefined" ? globalThis : window';
 const modules = [
   { name: 'api-client', global: 'skillflexApi', root: windowOrGlobal },
@@ -18,6 +20,8 @@ const modules = [
   { name: 'service-form-utils', global: 'skillflexServiceUtils', root: 'globalThis' },
   { name: 'auth-utils', global: 'skillflexAuthUtils', root: 'globalThis' },
   { name: 'ghana-universities', global: 'SKILLFLEX_UNIVERSITY_DIRECTORY', root: windowOrGlobal },
+  { name: 'theme', run: 'initializeTheme', root: windowOrGlobal },
+  { name: 'supabase-client', run: 'installSupabaseClient', root: windowOrGlobal },
 ];
 const byFile = new Map(modules.map(module => [path.join(root, 'src', 'lib', `${module.name}.ts`), module]));
 
@@ -50,6 +54,7 @@ function globalImports(current, exports) {
       build.onLoad({ filter: /.*/, namespace: 'legacy-global' }, args => {
         const file = path.join(root, args.path);
         const target = byFile.get(file);
+        if (!target.global) throw new Error(`${args.path} has no global, so other library modules cannot import it`);
         const lines = exports.get(file).map(name => `export const ${name} = (...args) => __skillflexRoot.${target.global}.${name}(...args);`);
         return { contents: lines.join('\n'), loader: 'js' };
       });
@@ -64,12 +69,15 @@ async function generate(module, exports) {
     target: 'es2022', charset: 'utf8', legalComments: 'none', logLevel: 'silent', plugins: [globalImports(module, exports)],
   });
   const code = result.outputFiles[0].text.trimEnd().split('\n').map(line => `  ${line}`).join('\n');
+  const finish = module.run
+    ? `  __skillflexLib.${module.run}(__skillflexRoot);`
+    : `  const api = { ...__skillflexLib };
+  if (typeof module === "object" && module && module.exports) module.exports = api;
+  else __skillflexRoot.${module.global} = api;`;
   return `/* Generated from src/lib/${module.name}.ts by scripts/build-legacy-lib.cjs. Edit the TypeScript source, then run npm run build:legacy-lib. */
 (function (__skillflexRoot) {
 ${code}
-  const api = { ...__skillflexLib };
-  if (typeof module === "object" && module && module.exports) module.exports = api;
-  else __skillflexRoot.${module.global} = api;
+${finish}
 })(${module.root});
 `;
 }
