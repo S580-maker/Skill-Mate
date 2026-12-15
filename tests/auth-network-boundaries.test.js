@@ -3,7 +3,13 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const esbuild = require("esbuild");
 const read = file => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+// React pages import auth-utils from src/lib; bundle it as a script for the vm.
+const authUtils = esbuild.buildSync({
+  entryPoints: [path.join(__dirname, "..", "src/lib/auth-utils.ts")],
+  bundle: true, format: "iife", globalName: "skillflexAuthUtils", write: false, target: "es2022",
+}).outputFiles[0].text;
 
 function fixture(transport) {
   let sdkOptions;
@@ -22,7 +28,9 @@ function fixture(transport) {
   };
   context.window = context;
   vm.createContext(context);
-  for (const file of ["api-client.js", "auth-utils.js", "supabase-client.js"]) vm.runInContext(read(file), context);
+  vm.runInContext(read("api-client.js"), context);
+  vm.runInContext(authUtils, context);
+  vm.runInContext(read("supabase-client.js"), context);
   return { context, deadlines, sdkFetch: sdkOptions.global.fetch };
 }
 

@@ -41,18 +41,12 @@ test("public homepage serves without a session while existing app routes remain 
     });
     assert.equal(paymentQuote.status, 401);
     assert.deepEqual(await paymentQuote.json(), { error: "Sign in to continue with payment." });
-    for (const asset of ["/landing.css", "/landing.js", "/aurora.css", "/aurora.js"]) {
-      assert.equal((await fetch(base + asset)).status, 200, asset);
-    }
     // The noticeboard redesign replaced the ambient aurora backgrounds.
     assert.equal((html.match(/data-aurora/g) || []).length, 0);
     // The page's single stylesheet entry imports landing-home.css.
     assert.match(html, /href="\/src\/pages\/landing\/styles\.css"/);
     assert.match(fs.readFileSync(path.join(__dirname, "../src/pages/landing/styles.css"), "utf8"), /@import "\/landing-home\.css";/);
     assert.equal((await fetch(base + "/landing-home.css")).status, 200);
-    const aurora = await (await fetch(base + "/aurora.css")).text();
-    assert.match(aurora, /pointer-events:none/);
-    assert.match(aurora, /prefers-reduced-motion:reduce/);
   } finally {
     await new Promise(resolve => server.close(resolve));
   }

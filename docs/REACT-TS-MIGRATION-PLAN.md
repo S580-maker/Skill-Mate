@@ -213,6 +213,8 @@ Migrate `api/_lib/admin.html` with `admin-auth.js` and `admin-journey.js`. The o
 
 ### Phase 7: cleanup (destructive, separate approval)
 
+Early cleanup (approved 2026-12-15): files no page loads anymore were deleted on the Phase 5 branch: `auth.js`, `onboarding.js`, `forgot-password.js`, `reset.js`, `landing.js`, `landing.css`, `landing-gold.css`, `landing-motion.js`, `landing-motion.css`, `aurora.js`, `aurora.css`, `journey.css`, `booking-ui.js` (never loaded; `user.js` has its own copy), and the generated `auth-utils.js`, `ghana-universities.js` and `booking-policy.js` (removed from `scripts/build-legacy-lib.cjs`; their TypeScript sources stay). Tests that read them now use `src/lib` or were moved to Vitest. Everything `index.html` and `admin.html` load stays until those pages move.
+
 Do this only after every page has run on React in production with no rollback needed:
 
 - Delete the legacy JS files, `legacy-bridge.ts`, the legacy path in `build.cjs` and the vendored supabase-js.
