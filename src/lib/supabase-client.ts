@@ -10,10 +10,11 @@ type AuthResult<T> = Promise<{ data: T; error: AuthError | null }>;
 
 export interface SupabaseLike {
   auth: {
-    onAuthStateChange(callback: (event: string, session: Session) => void): unknown;
+    onAuthStateChange(callback: (event: string, session: Session) => void): { data?: { subscription?: { unsubscribe(): void } } } | void;
     getSession(): AuthResult<{ session: Session }>;
     signOut(options?: { scope: "local" | "global" | "others" }): Promise<{ error: AuthError | null }>;
     refreshSession(current: { refresh_token: string }): AuthResult<{ session: Session }>;
+    updateUser?(attributes: { password: string }): Promise<{ error: AuthError | null }>;
   };
   rpc?: unknown;
 }

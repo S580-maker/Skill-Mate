@@ -9,6 +9,7 @@ const { contentSecurityPolicy, serializePolicy } = require("../../api/_lib/conte
 
 const root = path.resolve(__dirname, "..", "..");
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const { builtReactFile } = require("./react-build.cjs");
 const mime = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json" };
 
 // Runs in the page in place of supabase-client.js. Query-string options seed window.__fake,
@@ -93,8 +94,11 @@ function createServer(siteRoot = root) {
     if (name === "supabase-client.js") { res.setHeader("Content-Type", mime[".js"]); res.end(fakeClient); return; }
     if (name === "supabase-config.js") { res.setHeader("Content-Type", mime[".js"]); res.end("window.SKILLFLEX_SUPABASE_CONFIG={url:'https://fake.supabase.test',anonKey:'fake'};"); return; }
     if (name.startsWith("assets/vendor/")) { res.setHeader("Content-Type", mime[".js"]); res.end(""); return; }
-    const file = path.resolve(siteRoot, name);
-    if (!file.startsWith(siteRoot + path.sep) || !mime[path.extname(file)] || !/^(assets[\\/]|[\w.-]+$)/.test(name) || !fs.existsSync(file)) { res.writeHead(404).end(); return; }
+    // A source-tree run serves React pages from the build; a dist run already has them.
+    const reactFile = siteRoot === root ? builtReactFile(name) : null;
+    const base = reactFile ? path.join(root, "dist", "public") : siteRoot;
+    const file = reactFile || path.resolve(siteRoot, name);
+    if (!file.startsWith(base + path.sep) || !mime[path.extname(file)] || !/^((react-)?assets[\\/]|[\w.-]+$)/.test(name) || !fs.existsSync(file)) { res.writeHead(404).end(); return; }
     res.setHeader("Content-Type", mime[path.extname(file)]);
     res.end(fs.readFileSync(file));
   });
@@ -146,6 +150,7 @@ async function start() {
   let themeScript = null;
   await call("Page.enable");
   await call("Runtime.enable");
+  await call("Page.addScriptToEvaluateOnNewDocument", { source: `document.addEventListener("DOMContentLoaded",()=>{window.__skillflexDomReady=true},{once:true})` });
   const harness = {
     base, output, evaluate, wait, pageErrors, call,
     async viewport(width, height = 900) {
@@ -164,8 +169,10 @@ async function start() {
       await call("Page.navigate", { url: "about:blank" });
       await wait(30);
       await call("Page.navigate", { url: `${base}/${route}` });
+      // DOMContentLoaded follows module scripts (React pages) as well as classic ones;
+      // readyState turns "interactive" before module entries have run.
       for (let i = 0; i < 100; i++) {
-        if (await evaluate("document.readyState !== 'loading'").catch(() => false)) break;
+        if (await evaluate("window.__skillflexDomReady === true").catch(() => false)) break;
         await wait(20);
       }
     },
