@@ -4,6 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const esbuild = require('esbuild');
+const reactPages = new Set(require('./react-pages.cjs').listReactPages());
 const root = path.resolve(__dirname, '..');
 const output = path.join(root, 'dist');
 const hash = text => crypto.createHash('sha256').update(text).digest('hex').slice(0, 12);
@@ -43,7 +44,9 @@ async function build() {
     scriptHashes.set(entry.name, hash(code));
     report.scripts.push({ file: entry.name, before: Buffer.byteLength(source), after: Buffer.byteLength(code) });
   }
-  const pages = entries.filter(entry => entry.isFile() && entry.name.endsWith('.html') && entry.name !== 'admin.html').map(entry => entry.name);
+  // Pages with a /src/ module entry are built by Vite (scripts/build-react.cjs).
+  const pages = entries.filter(entry => entry.isFile() && entry.name.endsWith('.html') && entry.name !== 'admin.html').map(entry => entry.name)
+    .filter(name => !reactPages.has(name));
   pages.push('api/_lib/admin.html');
   for (const file of pages) {
     let html = await read(file);

@@ -10,8 +10,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "typecheck": "tsc --project tsconfig.json",
-    "build": "npm run typecheck && node scripts/build.cjs",
+    "typecheck": "tsc --project tsconfig.json && tsc --project tsconfig.app.json",
+    "build": "npm run typecheck && node scripts/build.cjs && node scripts/build-react.cjs",
     "test:visual": "node tests/modernization-visual-check.cjs",
     "test:build": "node tests/production-build-check.cjs",
     "test:auth-network": "node tests/auth-network-browser-check.cjs",
@@ -20,12 +20,14 @@
     "test:ui": "node tests/browser-mobile-smoke.cjs",
     "test:admin": "node tests/protected-admin-browser-check.cjs",
     "test:journey": "node tests/journey-browser-check.cjs",
-    "test:release": "npm run build && npm test && npm run test:journey && npm run test:modernization && npm run test:admin && npm run test:loading:regressions && npm run test:db && npm run test:build",
+    "test:release": "npm run build && npm test && npm run test:components && npm run test:journey && npm run test:modernization && npm run test:admin && npm run test:loading:regressions && npm run test:db && npm run test:build",
     "test:loading": "node tests/loading-states-browser-checks.cjs",
     "test:loading:regressions": "node tests/loading-review-regressions.cjs",
     "test:landing": "node tests/browser-landing-smoke.cjs",
     "test:load": "node tests/local-load-test.cjs",
-    "test:db": "node tests/marketplace-growth-db.cjs"
+    "test:db": "node tests/marketplace-growth-db.cjs",
+    "dev:web": "vite",
+    "test:components": "vitest run"
   },
   "dependencies": {
     "cloudinary": "^2.11.0",
@@ -35,11 +37,21 @@
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
     "nodemailer": "^10.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.14",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "esbuild": "0.28.2",
-    "typescript": "7.0.2"
+    "jsdom": "^31.3.0",
+    "typescript": "7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   }
 }

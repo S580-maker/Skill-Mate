@@ -1,0 +1,48 @@
+// Builds the pages migrated to React into dist/public, after scripts/build.cjs.
+// Vite writes to a staging folder first; any file that would overwrite legacy
+// output fails the build instead of silently replacing it.
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { listReactPages } = require('./react-pages.cjs');
+
+const root = path.resolve(__dirname, '..');
+const staging = path.join(root, 'dist', '.vite-out');
+const publicDir = path.join(root, 'dist', 'public');
+
+async function listFiles(directory, prefix = '') {
+  const files = [];
+  for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
+    const relative = path.join(prefix, entry.name);
+    if (entry.isDirectory()) files.push(...await listFiles(path.join(directory, entry.name), relative));
+    else files.push(relative);
+  }
+  return files;
+}
+
+async function buildReact() {
+  const pages = listReactPages();
+  if (!pages.length) {
+    console.log('No React pages yet; Vite build skipped.');
+    return;
+  }
+  await fs.access(publicDir).catch(() => { throw new Error('Run scripts/build.cjs before scripts/build-react.cjs'); });
+  const { build } = await import('vite');
+  await build({ configFile: path.join(root, 'vite.config.mts'), logLevel: 'warn' });
+  try {
+    const files = await listFiles(staging);
+    for (const file of files) {
+      const target = path.join(publicDir, file);
+      const exists = await fs.access(target).then(() => true, () => false);
+      if (exists) throw new Error(`React build would overwrite legacy output: ${file}`);
+    }
+    for (const file of files) {
+      await fs.mkdir(path.dirname(path.join(publicDir, file)), { recursive: true });
+      await fs.copyFile(path.join(staging, file), path.join(publicDir, file));
+    }
+    console.log(`Built ${pages.length} React page(s): ${pages.join(', ')}.`);
+  } finally {
+    await fs.rm(staging, { recursive: true, force: true });
+  }
+}
+
+buildReact().catch(error => { console.error(error.message); process.exitCode = 1; });
