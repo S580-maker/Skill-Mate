@@ -218,11 +218,19 @@ Step 3a, listings and the service editor (done, not live). `src/dashboard/provid
 - `MyListings.tsx`: the `#view-provider` summary, profile card and own listings with Edit and Pause/Activate (optimistic, rolled back on failure). Ported from `renderListings`, the provider part of `renderAll` and the `#listing-list` handler in `user.js`.
 - `ServiceEditor.tsx`: `service-form.js` as a component. Same two-step flow (details, then preview), schema check, private minimum price load, cover image checks and re-encode, `save_service_listing` RPC, and clean-up of replaced covers.
 - The marketplace state gained `ownServices`, `putOwnService` and `refresh` (a failed reload after a saved change keeps the change).
-- Not moved yet: availability hours, the portfolio, the provider profile dialog, Edit profile, and the request and earnings figures (shown as "—").
+- Not moved yet: availability hours, Edit profile, and the request and earnings figures (shown as "—").
 
 Verified: component tests (list order, empty state, pause, failed pause, validate-preview-publish, failed save), typecheck, build and `npm test`. Not checked in a browser: the dev page needs a signed-in session.
 
-Next steps, one feature each: portfolio and provider profile dialog (step 3b), bookings, messages, earnings and payouts, profile and settings, requests and activity.
+Step 3b, the portfolio and the provider profile dialog (done, not live):
+- `provider/Portfolio.tsx`: "Your portfolio" with the add dialog (type and 1 MB checks, re-encode to WebP, upload, insert, image clean-up on a failed insert) and removal (row, then image). Ported from `renderPortfolio` and the `#portfolio-form` and `#portfolio-grid` handlers in `user.js`.
+- `marketplace/ProviderProfile.tsx`: `provider-profile.js` as a dialog mounted by `MarketplaceProvider`, opened from a provider card's title, cover or avatar. Services, evidence and published-hours note, education and skills, a fresh signed CV link with retry, work samples, reviews newest first. Focus returns to the opener on close.
+- Data gained `ownPortfolio` (with image paths for removal) and the time zone of published hours.
+- Booking, messages, offers, reports and group requests in the dialog still show the "later step" toast.
+
+Verified: component tests (add, failed add, empty form, remove with image; profile contents, CV link, CV retry, no CV), typecheck, build and `npm test`. Not checked in a browser: the dev page needs a signed-in session.
+
+Next steps, one feature each: bookings, messages, earnings and payouts, profile and settings, requests and activity.
 
 ### Phase 6: admin
 

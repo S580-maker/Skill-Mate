@@ -42,7 +42,7 @@ function CategoryIcon({ category }: { category: string }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: categoryOutlinePaths(category) }} />;
 }
 
-function Avatar({ provider }: { provider: Entry }) {
+export function Avatar({ provider }: { provider: Entry }) {
   const image = safeImageUrl(provider.avatarUrl);
   const [failed, setFailed] = useState(false);
   return (
@@ -53,7 +53,7 @@ function Avatar({ provider }: { provider: Entry }) {
   );
 }
 
-// Buttons for profiles, booking and messages open features that move to
+// Buttons for booking and messages open features that move to
 // React in later steps; until then they explain that in a toast.
 function useLaterFeature() {
   const { showToast } = useActions();
@@ -62,8 +62,9 @@ function useLaterFeature() {
 
 export function ProviderCard({ provider }: { provider: Entry }) {
   const { profile } = useDashboard();
-  const { client, saved, savingIds, toggleSaved, reviewSummary } = useMarketplace();
+  const { client, saved, savingIds, toggleSaved, reviewSummary, openProfile } = useMarketplace();
   const later = useLaterFeature();
+  const showProfile = () => openProfile(provider.id, provider.serviceId);
   const [coverFailed, setCoverFailed] = useState(false);
   const own = provider.id === profile.id;
   const isSaved = saved.includes(provider.id);
@@ -75,7 +76,7 @@ export function ProviderCard({ provider }: { provider: Entry }) {
   return (
     <article className="provider-card">
       <div className={`provider-card-cover cover-${provider.color}`}>
-        <button type="button" className="listing-cover-button" aria-label={`View ${provider.service} details`} onClick={later}>
+        <button type="button" className="listing-cover-button" aria-label={`View ${provider.service} details`} onClick={showProfile}>
           <span className="cover-fallback"><span aria-hidden="true"><CategoryIcon category={provider.category} /></span><strong>{provider.category}</strong><small>Student service</small></span>
           {image && !coverFailed && <img className="service-marketplace-cover" src={image} alt="" loading="lazy" decoding="async" onError={() => setCoverFailed(true)} />}
         </button>
@@ -86,8 +87,8 @@ export function ProviderCard({ provider }: { provider: Entry }) {
       </div>
       <div className="provider-card-body">
         <div className="listing-category-row"><p className="service-category">{provider.category}</p><span className={reviews.count ? "rating" : "rating is-new"}>{reviews.count ? <>★ {reviews.rating}<small> ({reviews.count})</small></> : "New provider"}</span></div>
-        <h3><button type="button" onClick={later}>{provider.service}</button></h3><p className="provider-description">{provider.description}</p>
-        <div className="provider-card-person"><button className="provider-profile-trigger" type="button" aria-label={`View ${provider.name}’s provider profile`} onClick={later}><Avatar provider={provider} /></button><span><strong>{provider.name}</strong><small>{provider.verified && <><i className="verified-dot">✓</i> Campus verified · </>}{provider.campus}</small></span></div>
+        <h3><button type="button" onClick={showProfile}>{provider.service}</button></h3><p className="provider-description">{provider.description}</p>
+        <div className="provider-card-person"><button className="provider-profile-trigger" type="button" aria-label={`View ${provider.name}’s provider profile`} onClick={showProfile}><Avatar provider={provider} /></button><span><strong>{provider.name}</strong><small>{provider.verified && <><i className="verified-dot">✓</i> Campus verified · </>}{provider.campus}</small></span></div>
         {detail && <p className="service-delivery-label">{detail}</p>}
         <div className="provider-card-footer"><span className="price"><small>Price</small>{priceLabel(provider)}</span>
           {own ? <span className="own-listing-label">Your listing</span> : <span className="card-actions">

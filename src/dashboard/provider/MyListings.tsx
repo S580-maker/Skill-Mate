@@ -1,8 +1,8 @@
 // "My listings": the provider summary, profile card and the student's own
 // services with Edit and Pause/Activate. Ported from renderListings, the
 // provider part of renderAll and the #listing-list handler in user.js, and
-// the #view-provider markup in index.html. Availability, the portfolio and
-// the requests and earnings figures move here in later steps.
+// the #view-provider markup in index.html. Availability and the requests
+// and earnings figures move here in later steps.
 import { useRef, useState } from "react";
 import { useActions } from "../actions";
 import { useDashboard } from "../Dashboard";
@@ -11,6 +11,7 @@ import { getCategoryIcon } from "../marketplace/catalog";
 import type { MarketService } from "../marketplace/data";
 import { coverUrl, detailLabel, GridState, priceLabel } from "../marketplace/parts";
 import { useMarketplace } from "../marketplace/state";
+import { Portfolio } from "./Portfolio";
 import { ServiceEditor, type OwnListing, type ServiceEditorHandle } from "./ServiceEditor";
 
 function ProfileAvatar({ name, avatarUrl }: { name: string; avatarUrl: string }) {
@@ -120,6 +121,7 @@ export function MyListings() {
           : <div className="empty-card"><strong>Your first service starts here</strong><small>List a skill to help students find and book you.</small>
             <button className="button button-primary button-small" type="button" data-open="service-modal" onClick={add}>Add a service</button></div>}
       </div>
+      <Portfolio />
       <ServiceEditor ref={editor} onSaved={onSaved} />
     </>
   );

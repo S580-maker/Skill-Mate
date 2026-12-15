@@ -28,11 +28,12 @@ const directory = [
 ];
 
 // Answers each table with its fixture rows; records saved_services writes.
-function fakeClient({ saved = [] as string[], failSave = false } = {}) {
+function fakeClient({ saved = [] as string[], failSave = false, extra = [] as Record<string, unknown>[], reviews = [] as unknown[], portfolio = [] as unknown[], cvFails = 0 } = {}) {
+  let cvCalls = 0;
   const writes: string[] = [];
   const rows: Record<string, unknown[]> = {
-    provider_directory: directory, services: [], saved_services: saved.map(service_id => ({ service_id })), user_blocks: [],
-    reviews: [], portfolio_items: [], provider_availability: [], bookings: [],
+    provider_directory: [...directory, ...extra], services: [], saved_services: saved.map(service_id => ({ service_id })), user_blocks: [],
+    reviews, portfolio_items: portfolio, provider_availability: [], bookings: [],
   };
   const from = (table: string) => {
     let write = "";
@@ -51,7 +52,10 @@ function fakeClient({ saved = [] as string[], failSave = false } = {}) {
   const client = {
     auth: { getSession: async () => ({ data: { session: { user: { id: "me", email: "ama@example.test" } } }, error: null }), onAuthStateChange: () => {} },
     from,
-    storage: { from: () => ({ getPublicUrl: () => ({ data: { publicUrl: "" } }) }) },
+    storage: { from: () => ({
+      getPublicUrl: (path: string) => ({ data: { publicUrl: `https://cdn.example.test/${path}` } }),
+      createSignedUrl: async (path: string) => ++cvCalls <= cvFails ? { data: null, error: { message: "offline" } } : { data: { signedUrl: `https://cdn.example.test/signed/${path}` }, error: null },
+    }) },
   };
   return { client: client as unknown as DashboardClient, writes };
 }
@@ -154,4 +158,56 @@ test("Saved shows an empty shortlist that leads back to Discover", async () => {
   expect(page.$("#saved-grid .empty-card strong").textContent).toBe("Your shortlist starts here");
   fireEvent.click(page.$("#saved-grid .empty-card button"));
   expect(window.location.hash).toBe("#home");
+});
+
+const CV_PROVIDER = "11111111-1111-1111-1111-111111111111";
+const cvRow = { ...row(CV_PROVIDER, "Yaw Darko", "University of Ghana", true, "s9", "Essay coaching", "Writing", "Essay structure help", 50, "2026-12-14T00:00:00Z"),
+  course: "BA English", bio: "Writing tutor", skills: ["Editing", "APA"], cv_path: `${CV_PROVIDER}/22222222-2222-2222-2222-222222222222.pdf`, cv_name: "Yaw CV.pdf" };
+
+test("the provider profile shows services, skills, work, reviews and a CV link", async () => {
+  const page = setup({ extra: [cvRow],
+    reviews: [{ booking_id: "b1", provider_id: CV_PROVIDER, rating: 4, body: "Clear feedback", created_at: "2026-12-01T00:00:00Z" }],
+    portfolio: [{ provider_id: CV_PROVIDER, title: "Thesis edit", description: "40 pages", image_path: null }] });
+  await settle();
+  const trigger = page.$('[aria-label="View Yaw Darko’s provider profile"]');
+  trigger.focus();
+  fireEvent.click(trigger);
+  await settle();
+  const modal = page.$("#provider-detail-modal");
+  expect(modal.hasAttribute("open")).toBe(true);
+  expect(page.$("#provider-detail-title").textContent).toBe("Essay coaching");
+  expect(modal.querySelector(".showcase-identity h2")!.textContent).toBe("Yaw Darko");
+  expect(modal.querySelector(".showcase-bio")!.textContent).toBe("Writing tutor");
+  expect([...modal.querySelectorAll(".showcase-skills span")].map(node => node.textContent)).toEqual(["Editing", "APA"]);
+  expect(modal.querySelector(".showcase-work-card strong")!.textContent).toBe("Thesis edit");
+  expect(modal.querySelector(".showcase-review-card p")!.textContent).toBe("Clear feedback");
+  expect(modal.querySelector(".showcase-review-score")!.textContent).toBe("★ 4.0");
+  const link = modal.querySelector<HTMLAnchorElement>(".showcase-cv-link")!;
+  expect(link.href).toBe(`https://cdn.example.test/signed/${cvRow.cv_path}`);
+  expect(link.rel).toBe("noopener noreferrer");
+  fireEvent.click(modal.querySelector(".modal-close")!);
+  expect(modal.hasAttribute("open")).toBe(false);
+  expect(document.activeElement).toBe(trigger);
+});
+
+test("a failed CV link can be retried", async () => {
+  const page = setup({ extra: [cvRow], cvFails: 1 });
+  await settle();
+  fireEvent.click(page.$('[aria-label="View Yaw Darko’s provider profile"]'));
+  await settle();
+  const region = page.$("[data-provider-cv]");
+  expect(region.getAttribute("role")).toBe("alert");
+  expect(region.textContent).toContain("The CV is unavailable.");
+  fireEvent.click(region.querySelector("button")!);
+  await settle();
+  expect(page.$(".showcase-cv-link")).not.toBeNull();
+});
+
+test("a provider without a valid CV path shows no CV and an empty work note", async () => {
+  const page = setup();
+  await settle();
+  fireEvent.click(page.$('[aria-label="View Kofi Boateng’s provider profile"]'));
+  await settle();
+  expect(page.$("[data-provider-cv]")).toBeNull();
+  expect(page.$("#provider-detail-content").textContent).toContain("No work samples added yet.");
 });

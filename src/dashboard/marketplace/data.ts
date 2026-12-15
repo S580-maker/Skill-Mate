@@ -12,6 +12,7 @@ type Query = PromiseLike<Rows<Record<string, unknown>>> & {
   upsert(values: Record<string, unknown>, options?: Record<string, unknown>): PromiseLike<{ error: DbError | null }>;
   delete(): Query;
   update(values: Record<string, unknown>): Query;
+  insert(values: Record<string, unknown>): PromiseLike<{ error: DbError | null }>;
   maybeSingle(): PromiseLike<{ data: Record<string, unknown> | null; error: DbError | null }>;
 };
 export type MarketplaceClient = {
@@ -33,10 +34,14 @@ export type MarketService = {
   price: number; groups: boolean; active: boolean; currency?: string; negotiationMode: string;
   deliveryMethod: string; estimatedDelivery: string; priceType: string; minimumPrice: number | string | null; coverImagePath: string | null;
 };
+// One of the student's own portfolio items, with what removing it needs.
+export type PortfolioItem = { id: string; title: string; description: string; imagePath: string; image: string };
 export type Review = { bookingId: string; providerId: string; rating: number; text: string; date: string };
 export type Marketplace = {
-  providers: Listing[]; services: MarketService[]; saved: string[]; blocked: string[];
-  reviews: Review[]; scheduled: Set<string>; schedulesAvailable: boolean;
+  providers: Listing[]; services: MarketService[]; saved: string[]; blocked: string[]; ownPortfolio: PortfolioItem[];
+  reviews: Review[]; schedulesAvailable: boolean;
+  // Providers with published hours, mapped to the hours' time zone.
+  scheduled: Map<string, string>;
 };
 export type OwnProfile = { id: string; name: string; university: string; course: string; bio: string; verified: boolean; avatarUrl: string; skills: string[]; cvPath: string; cvName: string };
 
@@ -71,7 +76,7 @@ function toService(row: Row, fromDirectory: boolean, minimumByService: Map<strin
 
 export async function loadMarketplace(client: MarketplaceClient, me: OwnProfile, read: Read = request => request): Promise<Marketplace> {
   const all = (table: string, build: (query: Query) => Query) => loadAllRows(() => build(client.from(table)));
-  const [directory, ownServices, savedServices, blocks, reviews, portfolio, minimums] = await read(Promise.all([
+  const [directory, ownServices, savedServices, blocks, reviews, portfolio, minimums, ownPortfolio] = await read(Promise.all([
     all("provider_directory", query => query.select("*").order("service_id", { ascending: true })),
     all("services", query => query.select("*").eq("provider_id", me.id).order("created_at", { ascending: false }).order("id", { ascending: false })),
     all("saved_services", query => query.select("service_id").order("service_id", { ascending: true })),
@@ -79,6 +84,7 @@ export async function loadMarketplace(client: MarketplaceClient, me: OwnProfile,
     all("reviews", query => query.select("booking_id, provider_id, rating, body, created_at").order("booking_id", { ascending: true })),
     all("portfolio_items", query => query.select("provider_id, title, description, image_path").order("created_at", { ascending: false }).order("id", { ascending: false })),
     all("service_negotiation_settings", query => query.select("service_id, minimum_price").eq("provider_id", me.id).order("service_id", { ascending: true })),
+    all("portfolio_items", query => query.select("*").eq("provider_id", me.id).order("created_at", { ascending: false }).order("id", { ascending: false })),
   ]));
   // Published hours power the "Published hours" filter. An older database
   // without the table still shows the marketplace.
@@ -140,8 +146,12 @@ export async function loadMarketplace(client: MarketplaceClient, me: OwnProfile,
   }
   return {
     providers, services, saved, reviews: reviewList, schedulesAvailable,
+    ownPortfolio: ((ownPortfolio.data || []) as Row[]).map(item => ({
+      id: item.id, title: item.title, description: item.description || "", imagePath: item.image_path || "",
+      image: item.image_path ? client.storage.from("portfolio-images").getPublicUrl(item.image_path).data.publicUrl : "",
+    })),
     blocked: ((blocks.data || []) as Row[]).map(block => block.blocked_id),
-    scheduled: new Set(schedules.filter(item => item.is_published).map(item => item.provider_id as string)),
+    scheduled: new Map(schedules.filter(item => item.is_published).map(item => [item.provider_id as string, String(item.timezone || "")])),
   };
 }
 

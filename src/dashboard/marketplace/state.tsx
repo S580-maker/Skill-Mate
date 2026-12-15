@@ -9,7 +9,8 @@ import { matches, normalize } from "../../lib/smart-search";
 import { useActions } from "../actions";
 import { useDashboard } from "../Dashboard";
 import { serviceCategories } from "./catalog";
-import { loadMarketplace, setProviderSaved, type Listing, type MarketService, type Marketplace, type MarketplaceClient } from "./data";
+import { ProviderProfile } from "./ProviderProfile";
+import { loadMarketplace, setProviderSaved, type Listing, type MarketService, type Marketplace, type MarketplaceClient, type PortfolioItem } from "./data";
 
 export type Entry = Listing;
 type Load = { state: "loading" } | { state: "failed" } | { state: "ready"; data: Marketplace };
@@ -56,6 +57,15 @@ type MarketplaceValue = {
   // Reloads in the background after a saved change. A failed reload keeps
   // the change: it only tells the student to reload.
   refresh(): Promise<void>;
+  // The student's own portfolio, newest first, and a setter for optimistic changes.
+  ownPortfolio: PortfolioItem[];
+  setOwnPortfolio(update: (items: PortfolioItem[]) => PortfolioItem[]): void;
+  // The provider whose profile dialog is open, if any.
+  profileTarget: { providerId: string; serviceId?: string } | null;
+  openProfile(providerId: string, serviceId?: string): void;
+  closeProfile(): void;
+  // A provider's active services, as the profile dialog lists them.
+  providerServices(providerId: string): MarketService[];
 };
 const MarketplaceContext = createContext<MarketplaceValue | null>(null);
 export function useMarketplace(): MarketplaceValue {
@@ -181,12 +191,23 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
       toast("Your change was saved. Some details could not refresh; reload to sync them.", "error");
     }
   }, [client, profile, toast]);
+  const ownPortfolio = data?.ownPortfolio ?? [];
+  const setOwnPortfolio = useCallback((update: (items: PortfolioItem[]) => PortfolioItem[]) => {
+    setLoad(current => current.state !== "ready" ? current : { state: "ready", data: { ...current.data, ownPortfolio: update(current.data.ownPortfolio) } });
+  }, []);
+  const [profileTarget, setProfileTarget] = useState<{ providerId: string; serviceId?: string } | null>(null);
+  const openProfile = useCallback((providerId: string, serviceId?: string) => setProfileTarget({ providerId, serviceId }), []);
+  const closeProfile = useCallback(() => setProfileTarget(null), []);
+  const providerServices = useCallback((providerId: string) =>
+    (data?.services || []).filter(service => service.providerId === providerId && service.active), [data]);
   const savedCount = data ? entries.filter(provider => saved.includes(provider.id) && !data.blocked.includes(provider.id)).length : 0;
   const value: MarketplaceValue = {
     load, retry: () => setAttempt(count => count + 1), entries, query, setQuery, category, setCategory,
     filters, setFilters, saved, savingIds, toggleSaved, reviewSummary, client, campus, results, suggestions,
     visible: () => results("marketplace"), recent: () => results("recent"), savedList: () => results("saved"),
     newestFirst, setNewestFirst, savedCount, ownServices, putOwnService, refresh,
+    ownPortfolio, setOwnPortfolio, profileTarget, openProfile, closeProfile, providerServices,
   };
-  return <MarketplaceContext.Provider value={value}>{children}</MarketplaceContext.Provider>;
+  // The profile dialog lives here so every section can open it.
+  return <MarketplaceContext.Provider value={value}>{children}<ProviderProfile /></MarketplaceContext.Provider>;
 }
