@@ -1,4 +1,4 @@
 import { mountPage } from "../mount";
 import { TermsPage } from "./TermsPage";
 
-mountPage(<TermsPage />);
+mountPage({ "main-content": <TermsPage /> });

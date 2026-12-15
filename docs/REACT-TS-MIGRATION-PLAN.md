@@ -122,9 +122,29 @@ Verified:
 
 `reset.js` and `forgot-password.js` are no longer loaded. They stay until Phase 7.
 
-### Phase 3: landing
+### Phase 3: landing (done)
 
-Migrate `landing.html`, including `landing.js`, `landing-motion.js`, `illustrations.js` and `auth-callback.js`. Run `test:landing` and `test:visual`, and diff screenshots against the current build.
+`landing.html` is a React page. Code lives in `src/pages/landing/`.
+
+How it differs from Phase 2:
+- The page has three containers, not one: `<header id="site-header">`, `<main id="main">` and `<footer id="site-footer">`. `mountPage` and the prerender registry now take a part per container id, and the build fills each empty element with that id. The DOM keeps the old ids and classes, so `landing-home.css` and the browser checks apply unchanged.
+- `landing.js` became React: the mobile menu (state, Escape with focus restore, outside click and focus, breakpoint change), FAQ exclusivity on native `<details>`, scroll reveals and the copyright year. Reveals stay imperative in a layout effect, because `reveal-pending` must only appear once JavaScript runs.
+- The header and main are separate React roots, and each runs its effects when it commits. So the scroll spy lives in `LandingMain`, which owns the sections, and passes the section in view to the header through a small external store (`useSyncExternalStore`). A first version observed the sections from the header and found none, because the header commits first.
+- Without JavaScript the menu button keeps `hidden` and the nav shows, as before.
+- `auth-callback.js` stays a classic, blocking script in `<head>`, so OAuth callbacks reach `/login.html` before anything renders. `illustrations.js` stays a classic deferred script that defines `<skillflex-illustration>`; it runs before the module entry. `landing-motion.js` and `aurora.js` were not loaded by the landing page and are unchanged.
+- React emits a `<link rel="preload">` for an image with `fetchPriority="high"`. The page already preloads the hero image in `<head>`, so the build removes React's copy from the containers.
+
+Test changes:
+- `tests/browser-landing-smoke.cjs` (`test:landing`) now runs against `dist/server.js`; run `npm run build` first.
+- `tests/landing-page.test.js` checks that the source page loads its module entry. `tests/production-build-check.cjs` checks that the landing hero is prerendered, that no React container is left empty, and that there is one hero preload.
+- New: `src/pages/landing/Landing.test.tsx` (no-JavaScript markup, menu, FAQ exclusivity).
+
+Verified:
+- `test:release`, `test:landing` (layout at five widths, keyboard FAQs, mobile menu, reduced motion, no-JavaScript fallback), `test:landing -- --access-audit`, `test:ui` and `test:visual` pass.
+- Hands-on, in Chrome against the built Express server: an OAuth callback on `/` redirects to `/login.html` with its parameters; the mobile menu; outside click; link click; FAQ exclusivity; the scroll spy follows each section; every reveal clears while scrolling, and none is set with reduced motion; the hero illustration loads; no duplicate ids, failed requests or console errors.
+- Screenshots match fresh legacy screenshots pixel for pixel at 375, 768 and 1280 px, in light and dark, except the overlay-scrollbar strip at 375 px.
+
+`landing.js` is no longer loaded. It stays until Phase 7.
 
 ### Phase 4: auth and onboarding
 

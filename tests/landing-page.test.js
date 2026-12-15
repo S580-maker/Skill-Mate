@@ -14,7 +14,9 @@ test("public homepage serves without a session while existing app routes remain 
     assert.equal(home.status, 200);
     assert.equal(home.headers.get("set-cookie"), null);
     const html = await home.text();
-    assert.match(html, /id="hero-title"/);
+    // The landing page is React; its content is prerendered at build time and
+    // checked in tests/production-build-check.cjs. The source page loads its entry.
+    assert.match(html, /<script type="module" src="\/src\/pages\/landing\/main\.tsx"><\/script>/);
     assert.doesNotMatch(html, /src="[^\"]*(?:auth\.js|supabase|user\.js)/);
     for (const [route, marker] of [
       ["/login.html", 'id="auth-form"'],

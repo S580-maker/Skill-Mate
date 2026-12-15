@@ -19,7 +19,7 @@ async function listFiles(directory, prefix = '') {
   return files;
 }
 
-// Writes each page's static markup into its empty <main id="main-content">,
+// Writes each page's static markup into its empty containers (by id),
 // so content shows before and without JavaScript (see src/pages/mount.tsx).
 async function prerender(pages, createServer, logger) {
   const server = await createServer({
@@ -30,10 +30,16 @@ async function prerender(pages, createServer, logger) {
     const { render } = await server.ssrLoadModule('/src/prerender.tsx');
     for (const page of pages) {
       const file = path.join(staging, page);
-      const html = await fs.readFile(file, 'utf8');
-      const empty = /(<main id="main-content"[^>]*>)(<\/main>)/;
-      if (!empty.test(html)) throw new Error(`${page} needs an empty <main id="main-content"></main> to prerender into.`);
-      await fs.writeFile(file, html.replace(empty, (_tag, open, close) => open + render(page) + close));
+      let html = await fs.readFile(file, 'utf8');
+      for (const [id, markup] of Object.entries(render(page))) {
+        const empty = new RegExp(`(<([a-z]+)\\b[^>]*\\bid="${id}"[^>]*>)(</\\2>)`);
+        if (!empty.test(html)) throw new Error(`${page} needs an empty element with id="${id}" to prerender into.`);
+        // React emits <link rel="preload"> for images with fetchPriority="high". Pages
+        // declare their preloads in <head>, so drop React's copy inside the container.
+        const body = markup.replace(/<link rel="preload"[^>]*\/>/g, '');
+        html = html.replace(empty, (_tag, open, _name, close) => open + body + close);
+      }
+      await fs.writeFile(file, html);
     }
   } finally {
     await server.close();

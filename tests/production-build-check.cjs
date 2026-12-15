@@ -44,7 +44,10 @@ const { start } = require('./support/loading-harness.cjs');
       assert.equal(response.status, 200, `${page} is served`);
       const html = await response.text();
       assert.match(html, /<script type="module" crossorigin src="\/react-assets\//, `${page} loads its built entry`);
-      assert.match(html, /<main id="main-content"[^>]*><[a-z]/, `${page} is prerendered, so it has content without JavaScript`);
+      assert.match(html, /<main id="[^"]+"[^>]*><[a-z]/, `${page} is prerendered, so it has content without JavaScript`);
+      assert.doesNotMatch(html, /<([a-z]+) [^>]*\bid="[^"]+"[^>]*><\/\1>\s*<\/body>|<(header|main|footer)\b[^>]*><\/\2>/, `${page} has no empty React container`);
+      if (page === 'landing.html') assert.match(html, /id="hero-title"/, 'landing hero is in the HTML');
+      if (page === 'landing.html') assert.equal((html.match(/<link rel="preload"[^>]*onboarding\.svg/g) || []).length, 1, 'one hero image preload, in <head>');
     }
     for (const file of fs.readdirSync(path.join(dist, 'public', 'react-assets'))) {
       const response = await fetch(`${base}/react-assets/${file}`);

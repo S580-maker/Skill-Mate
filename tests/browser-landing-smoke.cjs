@@ -5,7 +5,9 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
-const { app } = require("../server");
+// The landing page is React, so this runs against the build (npm run build first).
+if (!fs.existsSync(path.join(__dirname, "../dist/public/landing.html"))) throw new Error("Run npm run build before this browser check.");
+const { app } = require("../dist/server");
 const output = fs.mkdtempSync(path.join(os.tmpdir(), "skillflex-landing-"));
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 let server, chrome, socket;
