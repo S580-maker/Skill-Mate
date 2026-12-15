@@ -11,6 +11,8 @@ type Query = PromiseLike<Rows<Record<string, unknown>>> & {
   range(from: number, to: number): Query; limit(count: number): Query;
   upsert(values: Record<string, unknown>, options?: Record<string, unknown>): PromiseLike<{ error: DbError | null }>;
   delete(): Query;
+  update(values: Record<string, unknown>): Query;
+  maybeSingle(): PromiseLike<{ data: Record<string, unknown> | null; error: DbError | null }>;
 };
 export type MarketplaceClient = {
   from(table: string): Query;

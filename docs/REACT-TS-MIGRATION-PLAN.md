@@ -214,7 +214,15 @@ Step 2, the marketplace (done, not live). `src/dashboard/marketplace/` holds:
 
 Verified: component tests (search, categories, filters, newest first, save and failed save, empty Saved), `test:release`, and in Chrome against `index.html` with the same data: search keys (arrows, Escape, suggestion pick), category dialog focus, Ctrl+K, saving, and element boxes identical at 1280 and 390 px.
 
-Next steps, one feature each: bookings, messages, listings and services, earnings and payouts, profile and settings, requests and activity.
+Step 3a, listings and the service editor (done, not live). `src/dashboard/provider/` holds:
+- `MyListings.tsx`: the `#view-provider` summary, profile card and own listings with Edit and Pause/Activate (optimistic, rolled back on failure). Ported from `renderListings`, the provider part of `renderAll` and the `#listing-list` handler in `user.js`.
+- `ServiceEditor.tsx`: `service-form.js` as a component. Same two-step flow (details, then preview), schema check, private minimum price load, cover image checks and re-encode, `save_service_listing` RPC, and clean-up of replaced covers.
+- The marketplace state gained `ownServices`, `putOwnService` and `refresh` (a failed reload after a saved change keeps the change).
+- Not moved yet: availability hours, the portfolio, the provider profile dialog, Edit profile, and the request and earnings figures (shown as "—").
+
+Verified: component tests (list order, empty state, pause, failed pause, validate-preview-publish, failed save), typecheck, build and `npm test`. Not checked in a browser: the dev page needs a signed-in session.
+
+Next steps, one feature each: portfolio and provider profile dialog (step 3b), bookings, messages, earnings and payouts, profile and settings, requests and activity.
 
 ### Phase 6: admin
 

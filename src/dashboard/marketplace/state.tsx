@@ -9,7 +9,7 @@ import { matches, normalize } from "../../lib/smart-search";
 import { useActions } from "../actions";
 import { useDashboard } from "../Dashboard";
 import { serviceCategories } from "./catalog";
-import { loadMarketplace, setProviderSaved, type Listing, type Marketplace, type MarketplaceClient } from "./data";
+import { loadMarketplace, setProviderSaved, type Listing, type MarketService, type Marketplace, type MarketplaceClient } from "./data";
 
 export type Entry = Listing;
 type Load = { state: "loading" } | { state: "failed" } | { state: "ready"; data: Marketplace };
@@ -49,6 +49,13 @@ type MarketplaceValue = {
   newestFirst: boolean; setNewestFirst(on: boolean): void;
   savedCount: number;
   suggestions(): Entry[];
+  // The student's own listings (active and paused), newest first.
+  ownServices: MarketService[];
+  // Replaces or adds one of the student's listings in the loaded data.
+  putOwnService(service: MarketService): void;
+  // Reloads in the background after a saved change. A failed reload keeps
+  // the change: it only tells the student to reload.
+  refresh(): Promise<void>;
 };
 const MarketplaceContext = createContext<MarketplaceValue | null>(null);
 export function useMarketplace(): MarketplaceValue {
@@ -157,12 +164,29 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
   const setNewestFirst = useCallback((on: boolean) => {
     setFilters(current => (current.sort === "newest") === on ? current : { ...current, sort: on ? "newest" : "" });
   }, []);
+  const ownServices = useMemo(() => data ? data.services.filter(service => service.providerId === profile.id)
+    .sort((left, right) => (Date.parse(right.createdAt) || 0) - (Date.parse(left.createdAt) || 0)) : [], [data, profile.id]);
+  const putOwnService = useCallback((service: MarketService) => {
+    setLoad(current => current.state !== "ready" ? current : { state: "ready", data: { ...current.data,
+      services: [service, ...current.data.services.filter(item => item.id !== service.id)] } });
+  }, []);
+  const refresh = useCallback(async () => {
+    if (!client) return;
+    try {
+      const fresh = await loadMarketplace(client, profile);
+      setSaved(fresh.saved);
+      setLoad({ state: "ready", data: fresh });
+    } catch (error) {
+      console.error("Change saved, but account data could not be refreshed.", error);
+      toast("Your change was saved. Some details could not refresh; reload to sync them.", "error");
+    }
+  }, [client, profile, toast]);
   const savedCount = data ? entries.filter(provider => saved.includes(provider.id) && !data.blocked.includes(provider.id)).length : 0;
   const value: MarketplaceValue = {
     load, retry: () => setAttempt(count => count + 1), entries, query, setQuery, category, setCategory,
     filters, setFilters, saved, savingIds, toggleSaved, reviewSummary, client, campus, results, suggestions,
     visible: () => results("marketplace"), recent: () => results("recent"), savedList: () => results("saved"),
-    newestFirst, setNewestFirst, savedCount,
+    newestFirst, setNewestFirst, savedCount, ownServices, putOwnService, refresh,
   };
   return <MarketplaceContext.Provider value={value}>{children}</MarketplaceContext.Provider>;
 }

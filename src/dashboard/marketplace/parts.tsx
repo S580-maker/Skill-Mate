@@ -9,6 +9,7 @@ import { deliveryLabels } from "../../lib/service-form-utils";
 import { useActions } from "../actions";
 import { useDashboard } from "../Dashboard";
 import { categoryOutlinePaths, getCategoryIcon, serviceCategories } from "./catalog";
+import type { MarketplaceClient } from "./data";
 import type { Entry } from "./state";
 import { useMarketplace } from "./state";
 
@@ -30,6 +31,12 @@ export function detailLabel(service: Pick<Entry, "deliveryMethod" | "estimatedDe
 }
 
 const COVER_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/;
+
+// Public URL of a stored service cover. Only paths the app itself writes
+// (<user id>/<uuid>.<ext>) are turned into URLs. From serviceCoverUrl in user.js.
+export function coverUrl(client: MarketplaceClient | null, path: string | null | undefined): string {
+  return client && path && COVER_PATH.test(path) ? client.storage.from("service-covers").getPublicUrl(path).data.publicUrl : "";
+}
 
 function CategoryIcon({ category }: { category: string }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: categoryOutlinePaths(category) }} />;
@@ -61,8 +68,7 @@ export function ProviderCard({ provider }: { provider: Entry }) {
   const own = provider.id === profile.id;
   const isSaved = saved.includes(provider.id);
   const saving = savingIds.has(provider.id);
-  const cover = client && provider.coverImagePath && COVER_PATH.test(provider.coverImagePath)
-    ? client.storage.from("service-covers").getPublicUrl(provider.coverImagePath).data.publicUrl : "";
+  const cover = coverUrl(client, provider.coverImagePath);
   const image = safeImageUrl(cover || provider.portfolio.find(item => item.image)?.image);
   const reviews = reviewSummary(provider);
   const detail = detailLabel(provider);
