@@ -7,6 +7,7 @@ const path = require("node:path");
 const http = require("node:http");
 const { spawn } = require("node:child_process");
 const root = path.resolve(__dirname, "..");
+const { builtReactFile } = require("./support/react-build.cjs");
 const output = fs.mkdtempSync(path.join(os.tmpdir(), "skillflex-mobile-"));
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const authFixture = `<script>
@@ -97,14 +98,18 @@ const server = http.createServer((req, res) => {
     } catch { res.writeHead(404).end(); }
     return;
   }
-  if (!/^[\w-]+\.(html|css|js|svg)$/.test(name)) { res.writeHead(404).end(); return; }
+  // React pages and their hashed assets come from the build (npm run build).
+  const reactFile = builtReactFile(name);
+  if (reactFile?.endsWith(".woff2")) { res.setHeader("Content-Type", "font/woff2"); res.end(fs.readFileSync(reactFile)); return; }
+  if (!reactFile && !/^[\w-]+\.(html|css|js|svg)$/.test(name)) { res.writeHead(404).end(); return; }
   let content;
-  try { content = fs.readFileSync(path.join(root, name), "utf8"); }
+  try { content = fs.readFileSync(reactFile || path.join(root, name), "utf8"); }
   catch { res.writeHead(404).end(); return; }
   if (name.endsWith(".html")) {
     content = content.replace(/<script[^>]*src="(?:https:[^"]+|\/assets\/vendor\/supabase-js-[^"]+|supabase-config.js|supabase-client.js[^"]*)"[^>]*><\/script>/g, "");
     if (name === "login.html") content = content.replace('<script src="ghana-universities.js">', `${authFixture}<script src="ghana-universities.js">`);
-    if (name === "forgot-password.html") content = content.replace(/(<script src="forgot-password\.js[^"]*">)/, `${recoveryFixture}$1`);
+    // React page: an inline script at the end of <head> runs before the deferred module entry.
+    if (name === "forgot-password.html") content = content.replace("</head>", `${recoveryFixture}</head>`);
     if (name === "onboarding.html") content = content.replace('<script src="ghana-universities.js">', `${onboardingFixture}<script src="ghana-universities.js">`);
   }
   if (name === "user.js") {

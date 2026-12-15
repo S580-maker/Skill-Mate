@@ -5,44 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Set a new password | Skill Flex</title>
     <link rel="preload" href="/assets/fonts/plus-jakarta-sans-latin-variable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="landing-fonts.css?v=3" />
-    <link rel="stylesheet" href="user.css?v=20261110" />
-    <link rel="stylesheet" href="auth.css?v=20261110b" />
-    <link rel="stylesheet" href="/brand-colors.css?v=20261112" />
-    <link rel="stylesheet" href="typography.css?v=20261111" />
+    <link rel="stylesheet" href="/landing-fonts.css" />
+    <link rel="stylesheet" href="/user.css" />
+    <link rel="stylesheet" href="/auth.css" />
+    <link rel="stylesheet" href="/brand-colors.css" />
+    <link rel="stylesheet" href="/typography.css" />
     <script src="theme.js?v=2"></script>
+    <script type="module" src="/src/pages/reset/main.tsx"></script>
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to main content</a>
-    <main id="main-content" tabindex="-1" class="auth-layout">
-      <button class="theme-toggle auth-theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode"><span data-theme-icon aria-hidden="true">☾</span></button>
-      <section class="auth-showcase" aria-label="About Skill Flex">
-<a class="brand auth-brand" href="index.html"><span class="brand-name">Skill Flex</span></a>
-        <div class="showcase-copy">
-          <p class="showcase-kicker">ACCOUNT RECOVERY</p>
-          <h1>Choose a new password.</h1>
-          <p>Set a new password to get back to your Skill Flex account.</p>
-        </div>
-        <p class="showcase-footer">For students, by students.</p>
-      </section>
-      <section class="auth-panel" aria-label="Set a new password">
-        <div class="auth-card">
-          <p class="eyebrow">ACCOUNT RECOVERY</p>
-          <h2>Set a new password</h2>
-          <p class="auth-intro">Choose a password with at least 8 characters.</p>
-          <form id="reset-form">
-            <label for="new-password">New password<span class="auth-password-input"><input id="new-password" type="password" autocomplete="new-password" required minlength="8" maxlength="72" placeholder="At least 8 characters" /><button class="auth-password-toggle" id="password-visibility" type="button" aria-label="Show password" aria-pressed="false">Show</button></span><small id="password-hint" class="password-hint" aria-live="polite">Use at least 8 characters.</small></label>
-            <button class="button button-primary auth-submit" id="reset-submit" type="submit"><span class="auth-submit-spinner" aria-hidden="true" hidden></span><span id="reset-submit-label">Save new password</span></button>
-            <p class="auth-message" id="reset-message" role="status" aria-live="polite"></p>
-          </form>
-          <p class="auth-footer"><a href="forgot-password.html">Request a new reset link</a><span aria-hidden="true"> · </span><a href="login.html">Back to sign in</a></p>
-        </div>
-      </section>
-    </main>
+    <main id="main-content" tabindex="-1" class="auth-layout"></main>
+    <!-- Classic scripts run before the deferred module entry and provide window.skillflexSupabase. -->
     <script src="/assets/vendor/supabase-js-2.119.0.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O"></script>
     <script src="supabase-config.js"></script>
     <script src="api-client.js?v=2"></script>
     <script src="supabase-client.js?v=6"></script>
-    <script src="reset.js?v=2"></script>
   </body>
 </html>

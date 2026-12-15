@@ -1,7 +1,7 @@
 # React + TypeScript migration plan
 
 Date: 2026-12-15
-Status: Phase 0 done (branch `react-migration-phase-0`; tag `pre-react` marks the baseline). Phase 1a and 1b done (branch `react-migration-phase-1`).
+Status: Phase 0 done (branch `react-migration-phase-0`; tag `pre-react` marks the baseline). Phase 1a and 1b done (branch `react-migration-phase-1`). Phase 2 done (branch `react-migration-phase-2`).
 
 ## Current state
 
@@ -91,9 +91,30 @@ Vitest covers the ES module path (`src/lib/theme.test.ts`, `src/lib/supabase-cli
 
 `journey-state.js` and `profile-completeness.js` moved to Phase 5. They read `user.js` globals (`appUser`, `selectedCategory`, `renderMarketplace`), so they are dashboard code and become dashboard components.
 
-### Phase 2: static and small pages
+### Phase 2: static and small pages (done)
 
-Migrate `privacy.html`, `terms.html`, `reset.html` and `forgot-password.html`. These pages have little state, so they prove out the entry pattern, the CSS imports and the CSP.
+`privacy.html`, `terms.html`, `reset.html` and `forgot-password.html` are React pages. Code lives in `src/pages/<page>/`, with shared parts in `src/components/`.
+
+How a page is built:
+- The HTML keeps `<head>`, the skip link and an empty `<main id="main-content">`. React renders into that `<main>` (`src/pages/mount.tsx`), so the DOM matches the old page: same ids, classes and `hidden` attributes.
+- The first render is synchronous (`flushSync`), so it finishes before `DOMContentLoaded`, when `theme.js` wires the theme toggle and form-validation messages.
+- The stylesheets stay as `<link>` tags. Vite bundles them in the same order into one hashed file under `/react-assets/`.
+- `theme.js` stays a classic script in `<head>`. `reset.html` also keeps the SRI-pinned Supabase SDK, `supabase-config.js`, `api-client.js` and `supabase-client.js` as classic scripts, which run before the module entry. Moving React pages to npm Supabase is still a Phase 4 decision.
+- Text and code inputs are uncontrolled and read on submit, so autofill and scripted input behave as before.
+
+Test changes:
+- Browser checks that serve the source tree now get React pages and `/react-assets/` from `dist/public` (`tests/support/react-build.cjs`). Run `npm run build` first; `test:release` already does.
+- `loading-harness.cjs` `open()` now waits for `DOMContentLoaded`. `readyState` turns `interactive` before module scripts run.
+- The recovery fixture in `browser-mobile-smoke.cjs` is injected at the end of `<head>`, not before `forgot-password.js`.
+- `tests/auth-utils.test.js` checks that the React recovery page imports `src/lib/auth-utils`.
+- New: `src/pages/reset/ResetPage.test.tsx`.
+
+Verified:
+- `test:release`, `test:ui` (the full OTP recovery flow, twice), `test:landing` and `test:visual` pass.
+- The four pages' screenshots match fresh legacy screenshots pixel for pixel at 375, 768 and 1280 px, in light and dark. The only difference is one capture where the overlay scrollbar is visible.
+- The screenshots committed in `docs/modernization/screenshots` date from 2026-11-11 and predate the 2026-11-12 mobile 16px input rule, so they are no longer a valid baseline.
+
+`reset.js` and `forgot-password.js` are no longer loaded. They stay until Phase 7.
 
 ### Phase 3: landing
 

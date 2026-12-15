@@ -26,8 +26,13 @@ async function buildReact() {
     return;
   }
   await fs.access(publicDir).catch(() => { throw new Error('Run scripts/build.cjs before scripts/build-react.cjs'); });
-  const { build } = await import('vite');
-  await build({ configFile: path.join(root, 'vite.config.mts'), logLevel: 'warn' });
+  const { build, createLogger } = await import('vite');
+  // React pages still load classic scripts (theme.js, the vendored Supabase SDK)
+  // on purpose; Vite's notice that it leaves them unbundled is expected.
+  const logger = createLogger('warn');
+  const warn = logger.warn;
+  logger.warn = (message, options) => { if (!message.includes('can\'t be bundled without type="module"')) warn(message, options); };
+  await build({ configFile: path.join(root, 'vite.config.mts'), customLogger: logger });
   try {
     const files = await listFiles(staging);
     for (const file of files) {
