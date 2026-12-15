@@ -3,7 +3,7 @@
 // startup loading screen and bootstrapStudentApp). Features move into the
 // sections one at a time; until all of them have, this runs only from the
 // dev entry (dev/dashboard.html) and index.html stays on user.js.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, createContext, useContext, type ComponentType } from "react";
 import { ActionsProvider, remainingText, useActions } from "./actions";
 import { BellIcon, MenuIcon, mobileIcons, sideIcons } from "./icons";
 import { mobileTab, pageTitles, toPage, type Page } from "./pages";
@@ -11,6 +11,7 @@ import { bootDashboard, type BootResult, type DashboardEnvironment, type Phase, 
 
 type LoadingUi = {
   pageMarkup(route: string): string;
+  markup?(options: { variant?: string; count?: number; label?: string }): string;
   showError(target: Element, options: Record<string, unknown>): void;
 };
 export type ShellWindow = DashboardEnvironment & { skillflexLoading?: LoadingUi };
@@ -19,9 +20,8 @@ const DASHBOARD_LOAD_ESTIMATE_KEY = "skillmate-dashboard-load-estimate-ms";
 const STARTUP_STUCK_MS = 45000;
 const DESKTOP_SIDEBAR = "(min-width:1101px)";
 
-export function initialsFor(name = "Student"): string {
-  return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
-}
+export { initialsFor } from "./initials";
+import { initialsFor } from "./initials";
 
 // ---------- Startup ----------
 
@@ -132,7 +132,7 @@ function saveScroll() {
   window.history.replaceState({ ...historyState(), skillflexPage: window.location.hash.slice(1) || "home", skillflexScrollY: window.scrollY }, "");
 }
 
-type Navigate = (page: string, options?: { focusHeading?: boolean }) => void;
+export type Navigate = (page: string, options?: { focusHeading?: boolean }) => void;
 
 // The current section follows the URL hash. Each section keeps its own scroll
 // position in history, so Back returns to where the student was.
@@ -244,6 +244,18 @@ function useBodyClass(name: string, on: boolean) {
 
 // ---------- Shell ----------
 
+// What a section needs from the shell: the student, the page's window
+// (Supabase client and helpers), and navigation.
+export type DashboardContextValue = { profile: StudentProfile; env: ShellWindow; page: Page; navigate: Navigate };
+const DashboardContext = createContext<DashboardContextValue | null>(null);
+export function useDashboard(): DashboardContextValue {
+  const value = useContext(DashboardContext);
+  if (!value) throw new Error("useDashboard must be used inside the dashboard shell.");
+  return value;
+}
+export type SectionWrapper = ComponentType<{ children: ReactNode }>;
+const Passthrough: SectionWrapper = ({ children }) => <>{children}</>;
+
 const sideLinks: [Page, string][] = [["home", "Discover"], ["bookings", "My bookings"], ["messages", "Messages"], ["saved", "Saved"], ["provider", "My listings"], ["activity", "My activity"]];
 const menuLinks: [Page, string][] = [["requests", "Campus requests"], ["earnings", "Estimated earnings"]];
 const bottomLinks: [Page, string][] = [["profile-settings", "Profile & settings"], ["help-support", "Help & support"]];
@@ -264,7 +276,7 @@ function Avatar({ profile }: { profile: StudentProfile }) {
   );
 }
 
-function Shell({ profile, env, sections }: { profile: StudentProfile; env: ShellWindow; sections: Partial<Record<Page, ReactNode>> }) {
+function Shell({ profile, env, sections, wrapper: Wrapper = Passthrough }: { profile: StudentProfile; env: ShellWindow; sections: Partial<Record<Page, ReactNode>>; wrapper?: SectionWrapper }) {
   const { run } = useActions();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -378,11 +390,18 @@ function Shell({ profile, env, sections }: { profile: StudentProfile; env: Shell
         </header>
         <button className="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Close navigation" hidden={!sidebarOpen} onClick={() => closeSidebar(true)}></button>
         <main id="main-content" tabIndex={-1} className="main-content">
-          {(Object.keys(pageTitles) as Page[]).map(view => (
-            <section key={view} className={view === page ? "view active-view" : "view"} id={`view-${view}`} data-view={view}>
-              {sections[view] ?? <PendingSection page={view} />}
-            </section>
-          ))}
+          <DashboardContext.Provider value={{ profile, env, page, navigate }}>
+            <div className="page-content">
+              <Wrapper>
+                {(Object.keys(pageTitles) as Page[]).map(view => (
+                  <section key={view} className={view === page ? "view active-view" : "view"} id={`view-${view}`} data-view={view}>
+                    {sections[view] ?? <PendingSection page={view} />}
+                  </section>
+                ))}
+              </Wrapper>
+            </div>
+          </DashboardContext.Provider>
+          <footer className="illustration-attribution"><a className="storyset-credit" href="https://storyset.com">Artwork: Storyset</a></footer>
         </main>
       </div>
       <nav className={mobileNavHidden ? "mobile-nav is-hidden" : "mobile-nav"} aria-label="Main navigation">
@@ -406,14 +425,14 @@ function PendingSection({ page }: { page: Page }) {
   );
 }
 
-export function Dashboard({ window: environment, sections = {} }: { window?: ShellWindow; sections?: Partial<Record<Page, ReactNode>> }) {
+export function Dashboard({ window: environment, sections = {}, wrapper }: { window?: ShellWindow; sections?: Partial<Record<Page, ReactNode>>; wrapper?: SectionWrapper }) {
   const env = useRef(environment ?? (window as unknown as ShellWindow)).current;
   const [startup, phase] = useStartup(env);
   useBodyClass("app-auth-pending", startup.state !== "ready");
   return (
     <ActionsProvider>
       <StartupStatus startup={startup} phase={phase} loadingUi={env.skillflexLoading} page={toPage(window.location.hash) || "home"} />
-      {startup.state === "ready" && <Shell profile={startup.profile} env={env} sections={sections} />}
+      {startup.state === "ready" && <Shell profile={startup.profile} env={env} sections={sections} wrapper={wrapper} />}
     </ActionsProvider>
   );
 }

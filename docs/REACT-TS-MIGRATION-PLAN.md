@@ -205,7 +205,16 @@ The dev-only entry is `dev/dashboard.html`. Run `npm run dev` (Express) and `npm
 
 Verified: component tests for the session gate and the shell, `test:release`, and a layout comparison against `index.html` in Chrome at 1280 and 390 px. The shell boxes match; the only offsets are the 15 px scrollbar, which the short placeholder sections do not show.
 
-Next steps, one feature each: marketplace (Discover, search, saved), bookings, messages, listings and services, earnings and payouts, profile and settings, requests and activity.
+Step 2, the marketplace (done, not live). `src/dashboard/marketplace/` holds:
+- `data.ts`: the marketplace part of `loadSupabaseState` (provider directory, own services, saved services, blocks, reviews, portfolio, minimum prices, published hours) and the saved-provider write.
+- `state.tsx`: search (typo and synonym tolerant, via `src/lib/smart-search.ts`, now the source of the generated `smart-search.js`), categories, filters, campus ranking, newest-first mode, and saving with rollback on failure.
+- `Discover.tsx` (markup generated from `#view-home` in `index.html`), `Saved.tsx`, and `parts.tsx` (provider card, category chips and dialog, search suggestions, loading and failure states).
+- The shell gained the `page-content` wrapper and the Storyset footer that `index.html` has inside `<main>`, and a context (`useDashboard`) that sections use.
+- Card buttons for profiles, booking and messages show a "later step" toast until those features move. Online campus requests in the featured grid come with the requests step.
+
+Verified: component tests (search, categories, filters, newest first, save and failed save, empty Saved), `test:release`, and in Chrome against `index.html` with the same data: search keys (arrows, Escape, suggestion pick), category dialog focus, Ctrl+K, saving, and element boxes identical at 1280 and 390 px.
+
+Next steps, one feature each: bookings, messages, listings and services, earnings and payouts, profile and settings, requests and activity.
 
 ### Phase 6: admin
 

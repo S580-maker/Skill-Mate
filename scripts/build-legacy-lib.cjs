@@ -16,6 +16,7 @@ const modules = [
   { name: 'api-client', global: 'skillflexApi', root: windowOrGlobal },
   { name: 'csv-utils', global: 'skillflexCsv', root: windowOrGlobal },
   { name: 'marketplace-utils', global: 'skillflexMarketplace', root: windowOrGlobal },
+  { name: 'smart-search', global: 'skillflexSmartSearch', root: windowOrGlobal },
   { name: 'marketplace-growth-utils', global: 'skillflexGrowthUtils', root: windowOrGlobal },
   { name: 'service-form-utils', global: 'skillflexServiceUtils', root: 'globalThis' },
   { name: 'theme', run: 'initializeTheme', root: windowOrGlobal },

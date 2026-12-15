@@ -39,7 +39,7 @@ export type ProfileRow = {
 };
 
 export type StudentProfile = {
-  name: string; university: string; course: string; bio: string; email: string; verified: boolean;
+  id: string; name: string; university: string; course: string; bio: string; email: string; verified: boolean;
   skills: string[]; avatarUrl: string; phoneNumber: string; cvPath: string; cvName: string;
   notifyBookingUpdates: boolean; notifyMessages: boolean; isAdmin: boolean;
 };
@@ -77,7 +77,7 @@ export async function loadAccountProfile(client: DashboardClient, userId: string
 
 export function toStudentProfile(row: ProfileRow, email = ""): StudentProfile {
   return {
-    name: row.full_name || "", university: row.university || "", course: row.course || "", bio: row.bio || "", email,
+    id: row.id || "", name: row.full_name || "", university: row.university || "", course: row.course || "", bio: row.bio || "", email,
     verified: Boolean(row.campus_verified), skills: row.skills || [], avatarUrl: row.avatar_url || "",
     phoneNumber: row.phone_number || "", cvPath: row.cv_path || "", cvName: row.cv_name || "",
     notifyBookingUpdates: row.notify_booking_updates !== false, notifyMessages: row.notify_messages !== false,
