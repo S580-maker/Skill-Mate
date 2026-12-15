@@ -10,8 +10,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "typecheck": "tsc --project tsconfig.json && tsc --project tsconfig.app.json",
-    "build": "npm run typecheck && node scripts/build.cjs && node scripts/build-react.cjs",
+    "typecheck": "tsc --project tsconfig.json",
+    "build": "npm run typecheck && node scripts/build-legacy-lib.cjs --check && node scripts/build.cjs && node scripts/build-react.cjs",
     "test:visual": "node tests/modernization-visual-check.cjs",
     "test:build": "node tests/production-build-check.cjs",
     "test:auth-network": "node tests/auth-network-browser-check.cjs",
@@ -27,7 +27,8 @@
     "test:load": "node tests/local-load-test.cjs",
     "test:db": "node tests/marketplace-growth-db.cjs",
     "dev:web": "vite",
-    "test:components": "vitest run"
+    "test:components": "vitest run",
+    "build:legacy-lib": "node scripts/build-legacy-lib.cjs"
   },
   "dependencies": {
     "cloudinary": "^2.11.0",
