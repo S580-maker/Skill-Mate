@@ -1,7 +1,7 @@
 # React + TypeScript migration plan
 
 Date: 2026-12-15
-Status: Phase 0 done on branch `react-migration-phase-0` (tag `pre-react` marks the baseline)
+Status: Phase 0 done (branch `react-migration-phase-0`; tag `pre-react` marks the baseline). Phase 1a and 1b done (branch `react-migration-phase-1`).
 
 ## Current state
 
@@ -62,28 +62,34 @@ Each phase is one PR. Legacy and React pages ship side by side, so production ru
 - `npm start` without a build serves source files, so it cannot run a React page. From Phase 2 on, use `dev:web` or a built `dist/`.
 - Verified with a throwaway probe page: production HTML has one external module script and no inline script (CSP-safe), the component test ran under jsdom, the dev server served `.tsx`, and the overwrite guard fired. The full `test:release` suite passed (294/294 unit tests plus all browser checks).
 
-### Phase 1: typed shared core
+### Phase 1a: typed shared libraries (done)
 
-Port these to `src/lib/*.ts` as ES modules:
+Ported to `src/lib/*.ts` as ES modules: `api-client`, `booking-policy`, `csv-utils`, `marketplace-utils`, `marketplace-growth-utils`, `service-form-utils`, `auth-utils` and `ghana-universities`.
 
-- `api-client`
-- `supabase-client`
-- `booking-policy`
-- `csv-utils`
-- `marketplace-utils`
-- `marketplace-growth-utils`
-- `service-form-utils`
-- `auth-utils`
-- `journey-state`
-- `theme`
-- `ghana-universities`
-- `profile-completeness`
+The TypeScript is the only source. `scripts/build-legacy-lib.cjs` generates the root `.js` copies that legacy pages load.
 
-Then:
+- Each copy keeps its file name, its global (for example `window.skillflexApi`) and its UMD shape.
+- So these keep working unchanged: page script order, `require()` in Node tests, vm-based tests, and serving source with `npm start`.
+- A generated copy never bundles another library module. For example, `auth-utils` calls `skillflexApi.request` at call time, as the original did.
+- `npm run build` and `tests/legacy-lib-generated.test.js` fail if a copy is stale. After editing `src/lib`, run `npm run build:legacy-lib`.
+- The existing unit tests stay in `tests/`. They test the generated copies, which are what legacy pages ship. Vitest covers the ES module path React pages use (`src/lib/auth-utils.test.ts`).
+- `tsconfig.json` now covers `src/` only. The old `checkJs` setup and `types/browser-contracts.d.ts` are gone, because their types now live in the modules.
 
-- Add `src/legacy-bridge.ts`, which assigns the same `window.*` globals the classic scripts expose. Legacy pages load this one bundle in place of the individual script tags, so there is one implementation, not two copies.
-- Move these modules' unit tests to Vitest. They import the module instead of reading its source text.
-- **Done when:** all tests and browser checks pass, and the legacy pages work through the bridge.
+This replaces the single `legacy-bridge.ts` bundle from the first draft of this plan, for two reasons:
+- Legacy pages load different subsets of these files in a fixed order. For example, `supabase-client` must run after the vendored SDK and `supabase-config.js`.
+- Tests and `npm start` serve the unbuilt files.
+
+### Phase 1b: theme and Supabase client (done)
+
+`theme.js` and `supabase-client.js` are page scripts, not libraries, so their generated copies call an export when they load instead of exposing a global:
+- `theme.js` calls `initializeTheme()`. It still runs before first paint, and React pages load it the same way, as a classic script in `<head>`.
+- `supabase-client.js` calls `installSupabaseClient(window)`. It installs the same `window` globals as before, including the `Skillmate` aliases. It still reads `skillflexApi`, `supabase` and `clearSkillflexServerSession` from `window` at call time.
+
+Still open for Phase 4: React pages will import `@supabase/supabase-js` from npm instead of the vendored copy. Decide then whether `installSupabaseClient` takes `createClient` as an argument or React pages get their own session module.
+
+Vitest covers the ES module path (`src/lib/theme.test.ts`, `src/lib/supabase-client.test.ts`). The existing Node and browser tests cover the generated copies.
+
+`journey-state.js` and `profile-completeness.js` moved to Phase 5. They read `user.js` globals (`appUser`, `selectedCategory`, `renderMarketplace`), so they are dashboard code and become dashboard components.
 
 ### Phase 2: static and small pages
 
