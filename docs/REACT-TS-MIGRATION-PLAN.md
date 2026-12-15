@@ -193,6 +193,20 @@ Feature order inside one page:
 
 Decide about TanStack Query here, before step 4.
 
+#### Phase 5 progress
+
+Step 1, the dashboard shell (done, not live). `src/dashboard/` holds:
+- `session.ts`: the startup gate from `bootstrapStudentApp` and `loadAccountProfile`. It checks the session (3-second timeout), secures the server session (OTP-required goes to `login.html?verify=required`), reads the profile while dropping optional columns an older database lacks, marks finished email sign-ups as onboarded, and sends unfinished profiles to onboarding. Auth events clear the server session on sign-out and resync refreshed tokens.
+- `Dashboard.tsx`: the startup loading screen (route skeleton from `loading-ui.js`, delayed progress panel, stored load estimate, failure screen with retry), the top bar, sidebar, account menu and mobile bar with the same markup, and hash routing (`#profile` alias, titles, `aria-current`, mobile tab mapping, focus on the section heading, scroll position kept in history state and restored on Back). Also the mobile sidebar (Escape, backdrop, focus trap, closes on navigation) and sign-out.
+- `actions.tsx`: the toast and the long-action progress panel (`runAction`), ready for the feature steps.
+- The sections are placeholders with their old headings until each feature moves.
+
+The dev-only entry is `dev/dashboard.html`. Run `npm run dev` (Express) and `npm run dev:web`, then open `/dev/dashboard.html`. Set `API_ORIGIN` when Express is not on port 3000. Neither build scans `dev/`, and Express does not serve it, so production still runs `index.html` with `user.js`.
+
+Verified: component tests for the session gate and the shell, `test:release`, and a layout comparison against `index.html` in Chrome at 1280 and 390 px. The shell boxes match; the only offsets are the 15 px scrollbar, which the short placeholder sections do not show.
+
+Next steps, one feature each: marketplace (Discover, search, saved), bookings, messages, listings and services, earnings and payouts, profile and settings, requests and activity.
+
 ### Phase 6: admin
 
 Migrate `api/_lib/admin.html` with `admin-auth.js` and `admin-journey.js`. The output goes to the protected path (Invariant 2). Port the `admin-*.test.js` tests.

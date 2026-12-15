@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Discover | Skill Flex</title>
+    <!-- Dev-only entry for the React dashboard (npm run dev:web, then open
+         /dev/dashboard.html). Not built or served in production: index.html
+         stays on user.js until every dashboard feature has moved. -->
+    <link rel="stylesheet" href="/src/dashboard/styles.css" />
+    <script src="/theme.js"></script>
+    <script type="module" src="/src/dashboard/main.tsx"></script>
+  </head>
+  <body class="app-auth-pending">
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <div id="dashboard-root"></div>
+    <!-- Classic scripts run before the module entry. -->
+    <script src="/assets/vendor/supabase-js-2.119.0.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O"></script>
+    <script src="/supabase-config.js"></script>
+    <script src="/api-client.js"></script>
+    <script src="/supabase-client.js"></script>
+    <script src="/loading-ui.js"></script>
+  </body>
+</html>
