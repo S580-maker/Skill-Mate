@@ -19,6 +19,27 @@ async function listFiles(directory, prefix = '') {
   return files;
 }
 
+// Writes each page's static markup into its empty <main id="main-content">,
+// so content shows before and without JavaScript (see src/pages/mount.tsx).
+async function prerender(pages, createServer, logger) {
+  const server = await createServer({
+    configFile: path.join(root, 'vite.config.mts'), customLogger: logger,
+    server: { middlewareMode: true, hmr: false }, appType: 'custom',
+  });
+  try {
+    const { render } = await server.ssrLoadModule('/src/prerender.tsx');
+    for (const page of pages) {
+      const file = path.join(staging, page);
+      const html = await fs.readFile(file, 'utf8');
+      const empty = /(<main id="main-content"[^>]*>)(<\/main>)/;
+      if (!empty.test(html)) throw new Error(`${page} needs an empty <main id="main-content"></main> to prerender into.`);
+      await fs.writeFile(file, html.replace(empty, (_tag, open, close) => open + render(page) + close));
+    }
+  } finally {
+    await server.close();
+  }
+}
+
 async function buildReact() {
   const pages = listReactPages();
   if (!pages.length) {
@@ -26,7 +47,7 @@ async function buildReact() {
     return;
   }
   await fs.access(publicDir).catch(() => { throw new Error('Run scripts/build.cjs before scripts/build-react.cjs'); });
-  const { build, createLogger } = await import('vite');
+  const { build, createLogger, createServer } = await import('vite');
   // React pages still load classic scripts (theme.js, the vendored Supabase SDK)
   // on purpose; Vite's notice that it leaves them unbundled is expected.
   const logger = createLogger('warn');
@@ -34,6 +55,7 @@ async function buildReact() {
   logger.warn = (message, options) => { if (!message.includes('can\'t be bundled without type="module"')) warn(message, options); };
   await build({ configFile: path.join(root, 'vite.config.mts'), customLogger: logger });
   try {
+    await prerender(pages, createServer, logger);
     const files = await listFiles(staging);
     for (const file of files) {
       const target = path.join(publicDir, file);

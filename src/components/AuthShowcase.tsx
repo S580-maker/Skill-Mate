@@ -2,7 +2,7 @@
 // theme.js owns the toggle's state, label and icon after first render.
 export function ThemeToggle() {
   return (
-    <button className="theme-toggle auth-theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode">
+    <button className="theme-toggle auth-theme-toggle" type="button" data-theme-toggle="" aria-pressed="false" aria-label="Switch to dark mode">
       <span data-theme-icon aria-hidden="true">☾</span>
     </button>
   );

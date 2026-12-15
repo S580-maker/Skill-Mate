@@ -97,7 +97,8 @@ Vitest covers the ES module path (`src/lib/theme.test.ts`, `src/lib/supabase-cli
 
 How a page is built:
 - The HTML keeps `<head>`, the skip link and an empty `<main id="main-content">`. React renders into that `<main>` (`src/pages/mount.tsx`), so the DOM matches the old page: same ids, classes and `hidden` attributes.
-- The first render is synchronous (`flushSync`), so it finishes before `DOMContentLoaded`, when `theme.js` wires the theme toggle and form-validation messages.
+- The build prerenders each page's markup into its `<main>` (`src/prerender.tsx`, registry in `src/pages/registry.ts`), so content shows before and without JavaScript. A component must not read `window` during render.
+- In the browser, `createRoot` replaces that markup with the same tree synchronously (`flushSync`), before `DOMContentLoaded`, when `theme.js` wires the theme toggle and form-validation messages. This deliberately avoids hydration, which finishes asynchronously, so a click could arrive before handlers attach.
 - The stylesheets stay as `<link>` tags. Vite bundles them in the same order into one hashed file under `/react-assets/`.
 - `theme.js` stays a classic script in `<head>`. `reset.html` also keeps the SRI-pinned Supabase SDK, `supabase-config.js`, `api-client.js` and `supabase-client.js` as classic scripts, which run before the module entry. Moving React pages to npm Supabase is still a Phase 4 decision.
 - Text and code inputs are uncontrolled and read on submit, so autofill and scripted input behave as before.
@@ -109,8 +110,13 @@ Test changes:
 - `tests/auth-utils.test.js` checks that the React recovery page imports `src/lib/auth-utils`.
 - New: `src/pages/reset/ResetPage.test.tsx`.
 
+Found by hands-on testing after the first Phase 2 commit, and fixed:
+- `server.js` only served root files and `/assets/`, so `/react-assets/` returned 404 under Express (`npm start`). Vercel serves static files directly, so it was unaffected. `tests/production-build-check.cjs` now fetches every React page and bundle through the server, and checks that each page is prerendered.
+- With JavaScript off, React pages were blank. Prerendering fixes this.
+
 Verified:
 - `test:release`, `test:ui` (the full OTP recovery flow, twice), `test:landing` and `test:visual` pass.
+- Hands-on, in Chrome against the built Express server with its real CSP: no console errors; inline validation; recovery error path; the full code flow with real keystrokes (auto-advance, Backspace, arrows, letters ignored, wrong code, retry, resend countdown, 429 with `retry-after`); new-password hint, show/hide, mismatch, success and redirect; reset page with the real vendored SDK (expired link); theme toggle and its persistence; skip link and Tab order; all four pages readable without JavaScript.
 - The four pages' screenshots match fresh legacy screenshots pixel for pixel at 375, 768 and 1280 px, in light and dark. The only difference is one capture where the overlay scrollbar is visible.
 - The screenshots committed in `docs/modernization/screenshots` date from 2026-11-11 and predate the 2026-11-12 mobile 16px input rule, so they are no longer a valid baseline.
 

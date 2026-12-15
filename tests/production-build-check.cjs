@@ -37,6 +37,20 @@ const { start } = require('./support/loading-harness.cjs');
         assert.equal(fs.existsSync(path.join(dist, 'public', relative)), true, `${page.file}: ${relative} exists`);
       }
     }
+    // React pages and every Vite bundle must be served, not only present on disk.
+    const types = { '.js': 'javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+    for (const page of require('../scripts/react-pages.cjs').listReactPages()) {
+      const response = await fetch(`${base}/${page}`);
+      assert.equal(response.status, 200, `${page} is served`);
+      const html = await response.text();
+      assert.match(html, /<script type="module" crossorigin src="\/react-assets\//, `${page} loads its built entry`);
+      assert.match(html, /<main id="main-content"[^>]*><[a-z]/, `${page} is prerendered, so it has content without JavaScript`);
+    }
+    for (const file of fs.readdirSync(path.join(dist, 'public', 'react-assets'))) {
+      const response = await fetch(`${base}/react-assets/${file}`);
+      assert.equal(response.status, 200, `/react-assets/${file} is served`);
+      assert.match(response.headers.get('content-type') || '', new RegExp(types[path.extname(file)] || '.'), `/react-assets/${file} has its content type`);
+    }
     for (const file of ['server.js','package.json','api','build-report.json','content-security-policy.json']) assert.equal(fs.existsSync(path.join(dist,'public',file)),false, `${file} cannot be published statically`);
     const vercel = require('../vercel.json');
     assert.equal(vercel.outputDirectory,'dist/public');
