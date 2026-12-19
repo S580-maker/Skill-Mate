@@ -1,15 +1,15 @@
 // "My listings": the provider summary, profile card and the student's own
 // services with Edit and Pause/Activate. Ported from renderListings, the
 // provider part of renderAll and the #listing-list handler in user.js, and
-// the #view-provider markup in index.html. Availability and the requests
-// and earnings figures move here in later steps.
+// the #view-provider markup in index.html. Availability moves here later.
 import { useRef, useState } from "react";
 import { useActions } from "../actions";
 import { useDashboard } from "../Dashboard";
 import { initialsFor } from "../initials";
 import { getCategoryIcon } from "../marketplace/catalog";
 import type { MarketService } from "../marketplace/data";
-import { coverUrl, detailLabel, GridState, priceLabel } from "../marketplace/parts";
+import { useBookings } from "../bookings/state";
+import { coverUrl, currency, detailLabel, GridState, priceLabel } from "../marketplace/parts";
 import { useMarketplace } from "../marketplace/state";
 import { Portfolio } from "./Portfolio";
 import { ServiceEditor, type OwnListing, type ServiceEditorHandle } from "./ServiceEditor";
@@ -93,6 +93,13 @@ export function MyListings() {
   const data = load.state === "ready" ? load.data : null;
   const ownReviews = data ? data.reviews.filter(review => review.providerId === profile.id) : [];
   const rating = ownReviews.length ? (ownReviews.reduce((sum, review) => sum + Number(review.rating), 0) / ownReviews.length).toFixed(1) : "New";
+  const bookings = useBookings();
+  const month = new Date().toISOString().slice(0, 7);
+  const requestCount = bookings.bookings.filter(booking => bookings.isOwn(booking) && booking.status === "Pending" && !booking.providerAcceptedAt).length;
+  // Paid, customer-verified work this month, as the legacy summary counted it.
+  const monthEarnings = bookings.bookings.filter(booking => bookings.isOwn(booking) && booking.status === "Completed" && booking.paymentStatus === "paid"
+    && booking.providerEarningsStatus === "eligible_for_payout" && booking.date.slice(0, 7) === month)
+    .reduce((sum, booking) => sum + booking.paymentServiceAmountMinor / 100, 0);
   const tags = [...new Set(ownServices.map(service => service.category))].slice(0, 3);
   const add = () => editor.current?.open();
 
@@ -102,9 +109,9 @@ export function MyListings() {
         <button className="button button-primary" type="button" data-open="service-modal" disabled={!data} onClick={add}>＋ Add a service</button></div>
       <div className="provider-summary">
         <div className="provider-stat"><span>Active listings</span><strong id="active-listings-count">{ownServices.filter(service => service.active).length}</strong><small>Services visible to students</small></div>
-        <div className="provider-stat"><span>Active requests</span><strong id="provider-request-count">—</strong><small>Bookings to review</small></div>
+        <div className="provider-stat"><span>Active requests</span><strong id="provider-request-count">{bookings.load.state === "ready" ? requestCount : "—"}</strong><small>Bookings to review</small></div>
         <div className="provider-stat"><span>Your rating</span><strong>{rating} ★</strong><small>From {ownReviews.length} student reviews</small></div>
-        <div className="provider-stat"><span>This month</span><strong id="provider-earnings">—</strong><small>Completed bookings</small></div>
+        <div className="provider-stat"><span>This month</span><strong id="provider-earnings">{bookings.load.state === "ready" ? currency(monthEarnings) : "—"}</strong><small>Completed bookings</small></div>
       </div>
       <article className="panel provider-profile-panel">
         <div className="provider-profile-main"><ProfileAvatar name={profile.name} avatarUrl={profile.avatarUrl} />

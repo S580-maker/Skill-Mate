@@ -230,7 +230,18 @@ Step 3b, the portfolio and the provider profile dialog (done, not live):
 
 Verified: component tests (add, failed add, empty form, remove with image; profile contents, CV link, CV retry, no CV), typecheck, build and `npm test`. Not checked in a browser: the dev page needs a signed-in session.
 
-Next steps, one feature each: bookings, messages, earnings and payouts, profile and settings, requests and activity.
+TanStack Query (decided 2026-12-19): not adopted. Each feature keeps its data in its own React context (`MarketplaceProvider`, `BookingsProvider`, combined in `src/dashboard/providers.tsx`) with an explicit `refresh()` after saved changes. A second data layer would add a dependency without a current problem to solve; revisit if caching across pages becomes one.
+
+Step 4a, bookings list, status changes, payments and reviews (done, not live). `src/dashboard/bookings/` holds:
+- `data.ts`: `booking_directory` loading with shared locations, status mapping (`toLocalBookingStatus`/`toDatabaseStatus`), payment helpers and the booking failure messages from `user.js`.
+- `state.tsx`: optimistic status changes through `accept_booking_request`, `start_booking_work` and `update_booking_status` with rollback; provider and customer unpaid cancellations (a customer's cancellation verifies a processing payment first and cancels only after Paystack confirms it failed); payment checks; reviews.
+- `PaymentDialog.tsx`: server quote, `/api/payments/initialize`, Paystack inline with server amounts, webhook polling through `/api/payments/verify`.
+- `BookingCard.tsx`, `MyBookings.tsx`: sent/received and filters, progress steps, review reminder and dialog. The sidebar badge and the My listings request and month figures now come from bookings.
+- Still showing the "later step" toast: suggesting or answering another time, Book again, Message and price chat.
+
+Verified: component tests (status mapping, sent/received split, accept, failed decline rollback, verify completion, review, checkout amounts, processing payment not cancelled), typecheck, build and `npm test`.
+
+Next steps, one feature each: bookings 4b (time suggestions, booking request form), messages, earnings and payouts, profile and settings, requests and activity.
 
 ### Phase 6: admin
 

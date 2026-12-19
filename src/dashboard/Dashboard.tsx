@@ -246,7 +246,8 @@ function useBodyClass(name: string, on: boolean) {
 
 // What a section needs from the shell: the student, the page's window
 // (Supabase client and helpers), and navigation.
-export type DashboardContextValue = { profile: StudentProfile; env: ShellWindow; page: Page; navigate: Navigate };
+// setCount updates a navigation badge (open bookings, unread messages).
+export type DashboardContextValue = { profile: StudentProfile; env: ShellWindow; page: Page; navigate: Navigate; setCount(key: keyof Counts, value: number): void };
 const DashboardContext = createContext<DashboardContextValue | null>(null);
 export function useDashboard(): DashboardContextValue {
   const value = useContext(DashboardContext);
@@ -280,7 +281,8 @@ function Shell({ profile, env, sections, wrapper: Wrapper = Passthrough }: { pro
   const { run } = useActions();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
-  const [counts] = useState<Counts>({ bookings: 0, messages: 0 });
+  const [counts, setCounts] = useState<Counts>({ bookings: 0, messages: 0 });
+  const setCount = useCallback((key: keyof Counts, value: number) => setCounts(current => current[key] === value ? current : { ...current, [key]: value }), []);
   const menuToggle = useRef<HTMLButtonElement>(null);
   const sidebar = useRef<HTMLDivElement>(null);
   const account = useRef<HTMLDetailsElement>(null);
@@ -390,7 +392,7 @@ function Shell({ profile, env, sections, wrapper: Wrapper = Passthrough }: { pro
         </header>
         <button className="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Close navigation" hidden={!sidebarOpen} onClick={() => closeSidebar(true)}></button>
         <main id="main-content" tabIndex={-1} className="main-content">
-          <DashboardContext.Provider value={{ profile, env, page, navigate }}>
+          <DashboardContext.Provider value={{ profile, env, page, navigate, setCount }}>
             <div className="page-content">
               <Wrapper>
                 {(Object.keys(pageTitles) as Page[]).map(view => (

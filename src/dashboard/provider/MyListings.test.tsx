@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { Dashboard, type ShellWindow } from "../Dashboard";
-import { MarketplaceProvider } from "../marketplace/state";
+import { Providers } from "../providers";
 import type { DashboardClient } from "../session";
 import { MyListings } from "./MyListings";
 
@@ -85,7 +85,7 @@ function setup(options: Parameters<typeof fakeClient>[0] = {}) {
     location: { replace: () => {} }, setTimeout: window.setTimeout.bind(window), clearTimeout: window.clearTimeout.bind(window),
     skillflexLoading: { pageMarkup: () => "", markup: () => '<div class="sk-stack"></div>', showError: target => { target.textContent = "Load failed"; } },
   };
-  render(<Dashboard window={env} sections={{ provider: <MyListings /> }} wrapper={MarketplaceProvider} />);
+  render(<Dashboard window={env} sections={{ provider: <MyListings /> }} wrapper={Providers} />);
   const $ = <T extends Element = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
   const titles = () => [...document.querySelectorAll("#listing-list .listing-title strong")].map(node => node.textContent);
   const type = (selector: string, value: string) => fireEvent.change($(selector), { target: { value } });
