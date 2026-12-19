@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { Dashboard, type ShellWindow } from "../Dashboard";
 import { Providers } from "../providers";
@@ -76,7 +77,7 @@ function fakeClient(bookings: Record<string, unknown>[], { failRpc = false, fail
   return { client: client as unknown as DashboardClient, calls };
 }
 
-function setup(bookings: Record<string, unknown>[], options: Parameters<typeof fakeClient>[1] = {}, sections: Record<string, JSX.Element> = { bookings: <MyBookings /> }) {
+function setup(bookings: Record<string, unknown>[], options: Parameters<typeof fakeClient>[1] = {}, sections: Record<string, ReactElement> = { bookings: <MyBookings /> }) {
   const { client, calls } = fakeClient(bookings, options);
   const env: ShellWindow = {
     skillflexSupabase: client, syncSkillflexServerSession: async () => {},
