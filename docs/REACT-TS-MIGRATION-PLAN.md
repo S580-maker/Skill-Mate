@@ -258,7 +258,14 @@ Step 5a, messages (done, not live). `src/dashboard/messages/` holds:
 
 Verified: component tests (list and unread, read receipts, reply send and draft, failed send kept for Retry, outbox restore on load, Delete for me, opening from a card), typecheck, build and `npm test`.
 
-Next steps, one feature each: price negotiation in chat (5b), earnings and payouts, profile and settings (with availability and Report), requests and activity, then the switch.
+Step 5b, price negotiation (done, not live). `src/dashboard/negotiation/` holds:
+- `state.tsx`: negotiations and offers (with the missing-schema rule from `user.js`), `create_price_negotiation`, `decide_price_offer` (accept, reject, counter; stale offers are reloaded and explained), "Discuss price" and quote requests (`start_conversation` plus a negotiation and a first message).
+- `ChatPrice.tsx`: the chat's price panel (service choice, status, Propose Price or Negotiate New Order, Continue to Booking with the agreement), offer cards with Accept/Reject/Counter in the timeline, and the offer dialog (two-decimal check).
+- Make an offer and Discuss price in the profile dialog, quote requests and "Negotiate in chat" in the booking dialog, and Open price chat on booking cards now work.
+
+Verified: component tests (proposal, decimal check, accept to agreed booking, counter, fixed price), typecheck, build and `npm test`.
+
+Next steps, one feature each: earnings and payouts, earnings and payouts, profile and settings (with availability and Report), requests and activity, then the switch.
 
 ### Phase 6: admin
 

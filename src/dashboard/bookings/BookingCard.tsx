@@ -17,6 +17,7 @@ export type CardActions = {
   respondTime(booking: Booking, accept: boolean): void;
   rebook(booking: Booking): void;
   message(booking: Booking): void;
+  priceChat(booking: Booking): void;
   later(): void;
 };
 
@@ -126,7 +127,7 @@ export function BookingCard({ booking, providerView, providerName, busy, notice,
           {customerCanCancelUnpaid && <button className="subtle-button" {...pendingProps} onClick={() => actions.cancelUnpaidAsCustomer(booking)}>Cancel booking</button>}
           {status === "Completed" && <button className="button button-small button-outline" onClick={() => actions.rebook(booking)}>Book again</button>}
         </>}
-        {booking.priceNegotiationId && <button className="subtle-button" onClick={actions.later}>Open price chat</button>}
+        {booking.priceNegotiationId && <button className="subtle-button" onClick={() => actions.priceChat(booking)}>Open price chat</button>}
         {!providerView && status !== "Completed" && <button className="subtle-button" onClick={() => actions.message(booking)}>Message</button>}
       </div>
     </article>

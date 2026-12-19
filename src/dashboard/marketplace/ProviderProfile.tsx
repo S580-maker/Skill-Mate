@@ -9,6 +9,7 @@ import { safeImageUrl } from "../../lib/marketplace-utils";
 import { useActions } from "../actions";
 import { useBookingRequest } from "../bookings/BookingRequest";
 import { useMessages } from "../messages/state";
+import { useNegotiation } from "../negotiation/state";
 import { useDashboard } from "../Dashboard";
 import { getCategoryIcon } from "./catalog";
 import type { MarketplaceClient } from "./data";
@@ -114,6 +115,8 @@ export function ProviderProfile() {
 
   const { openBooking } = useBookingRequest();
   const { openWith } = useMessages();
+  const { openOfferForm, discuss } = useNegotiation();
+  const closeForAction = () => { opener.current = null; dialog.current?.close(); closeProfile(); };
   const later = () => showToast("This opens in a later step of the React dashboard.");
   const jump = (heading: string) => {
     const target = [...(content.current?.querySelectorAll("h3") || [])].find(item => item.textContent === heading);
@@ -160,7 +163,7 @@ export function ProviderProfile() {
               {services.map(service => (
                 <div className="detail-service" key={service.id}><span><strong>{service.title}</strong><small>{service.category} · {priceLabel(service)}</small><small>{detailLabel(service)}</small>
                   {service.providerId !== profile.id && <><small>{negotiationLabel(service)}</small>
-                    {service.negotiationMode !== "fixed" && <span className="detail-negotiation-actions"><button className="button button-small button-outline" type="button" onClick={later}>Make an offer</button><button className="button button-small button-outline" type="button" onClick={later}>Discuss price</button></span>}</>}
+                    {service.negotiationMode !== "fixed" && <span className="detail-negotiation-actions"><button className="button button-small button-outline" type="button" onClick={() => { closeForAction(); openOfferForm({ providerId: service.providerId, serviceId: service.id, action: "initial", description: "Make a formal price offer. The provider must explicitly accept, reject or counter." }); }}>Make an offer</button><button className="button button-small button-outline" type="button" onClick={() => { closeForAction(); void discuss(service.providerId, service.id); }}>Discuss price</button></span>}</>}
                 </span>{service.groups && <span className="detail-group-tag">Group bookings welcome</span>}</div>
               ))}
             </section>

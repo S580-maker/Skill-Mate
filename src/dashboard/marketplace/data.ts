@@ -13,6 +13,8 @@ type Query = PromiseLike<Rows<Record<string, unknown>>> & {
   delete(): Query;
   update(values: Record<string, unknown>): Query;
   insert(values: Record<string, unknown>): PromiseLike<{ error: DbError | null }>;
+  in(column: string, values: unknown[]): Query;
+  single(): PromiseLike<{ data: Record<string, unknown> | null; error: DbError | null }>;
   maybeSingle(): PromiseLike<{ data: Record<string, unknown> | null; error: DbError | null }>;
 };
 export type MarketplaceClient = {

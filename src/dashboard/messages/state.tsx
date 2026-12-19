@@ -35,6 +35,10 @@ type MessagesValue = {
   // Starts a chat with a first message, as the Message dialog does.
   startWith(otherId: string, name: string, text: string, bookingId?: string | null): Promise<boolean>;
   refresh(): Promise<void>;
+  // Adds a chat already created by start_conversation (with its first page).
+  ensureChat(chatId: string, otherId: string, name: string): Promise<void>;
+  // Sends through the outbox and resolves whether the server confirmed it.
+  sendAndWait(chatId: string, text: string): Promise<boolean>;
 };
 
 const MessagesContext = createContext<MessagesValue | null>(null);
@@ -240,8 +244,8 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
     if (status !== "ok") console.error("Could not update Skill Flex typing status.", status);
   }, [profile.id]);
 
-  const sendNow = useCallback(async (chatId: string, message: Message) => {
-    if (!client || sending.current.has(message.id)) return;
+  const sendNow = useCallback(async (chatId: string, message: Message): Promise<boolean> => {
+    if (!client || sending.current.has(message.id)) return false;
     sending.current.add(message.id);
     patchChat(chatId, messages => messages.map(item => item.id === message.id ? { ...item, sendStatus: "sending" } : item));
     try {
@@ -274,12 +278,14 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
       patchChat(chatId, messages => messages.some(item => item.id === message.id) ? messages.map(item => item.id === message.id ? sent : item) : [...messages, sent]);
       saveOutbox(items => items.filter(item => item.id !== message.id));
       broadcastTyping(chatId, false).catch(error => console.error("Could not clear the typing event.", error));
+      return true;
     } catch (error) {
       patchChat(chatId, messages => messages.map(item => item.id === message.id ? { ...item, sendStatus: "failed" } : item));
       saveOutbox(items => [...items.filter(item => item.id !== message.id), { ...message, conversationId: chatId, sendStatus: "failed" }]);
       console.error("Message wasn't sent. It is saved on this device; tap Retry to try again.", error);
       showToast((error as Error)?.name === "AbortError" ? "Message send timed out. It is saved on this device; tap Retry to try again."
         : (error as Error)?.message || "Message wasn't sent. It is saved on this device; tap Retry to try again.", "error");
+      return false;
     } finally { sending.current.delete(message.id); }
   }, [broadcastTyping, client, patchChat, profile.id, saveOutbox, showToast]);
 
@@ -365,19 +371,23 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
     } finally { busyChats.current.delete(chatId); }
   }, [client, older, patchChat, profile.id, warnMetadata]);
 
+  const addChat = useCallback(async (conversationId: string, otherId: string, name: string) => {
+    if (!client || chatsRef.current.some(chat => chat.id === conversationId)) return;
+    const page = await loadPage(client, conversationId, profile.id, name, schema.current);
+    const chat: Chat = { id: conversationId, otherId, name, messages: withOutbox(conversationId, page) };
+    chatsRef.current = [chat, ...chatsRef.current];
+    setChats(list => list.some(item => item.id === conversationId) ? list : [chat, ...list]);
+  }, [client, profile.id, withOutbox]);
+
   const startConversation = useCallback(async (otherId: string, name: string, bookingId: string | null) => {
     if (!client) throw new Error("Messages are unavailable.");
     if (blocked.includes(otherId)) throw Object.assign(new Error("You can’t message this student."), { userMessage: "You can’t message this student." });
     const { data: conversationId, error } = await client.rpc("start_conversation", { p_other_user_id: otherId, p_booking_id: bookingId });
     if (error) throw error;
-    if (!chatsRef.current.some(chat => chat.id === conversationId)) {
-      const page = await loadPage(client, conversationId, profile.id, name, schema.current);
-      const chat: Chat = { id: conversationId, otherId, name, messages: withOutbox(conversationId, page) };
-      chatsRef.current = [chat, ...chatsRef.current];
-      setChats(list => list.some(item => item.id === conversationId) ? list : [chat, ...list]);
-    }
+    await addChat(conversationId as string, otherId, name);
     return conversationId as string;
-  }, [blocked, client, profile.id, withOutbox]);
+  }, [addChat, blocked, client]);
+  const sendAndWait = useCallback((chatId: string, text: string) => sendNow(chatId, queue(chatId, text)), [queue, sendNow]);
 
   const openWith = useCallback((otherId: string, name: string, bookingId: string | null = null) => run(async () => {
     const existing = !bookingId && chatsRef.current.find(chat => chat.otherId === otherId);
@@ -406,7 +416,7 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
   const value: MessagesValue = {
     load, chats: visibleChats, activeId, setActive: setActiveId, presence: (activeId && presence[activeId]) || {}, hidden, hide, unread,
     hasOlder: chatId => Boolean(older.get(chatId)), loadOlder, send, retry, draft: chatId => drafts[chatId] || "", setDraft, typing,
-    openWith, startWith, refresh,
+    openWith, startWith, refresh, ensureChat: addChat, sendAndWait,
   };
   return <MessagesContext.Provider value={value}>{children}</MessagesContext.Provider>;
 }

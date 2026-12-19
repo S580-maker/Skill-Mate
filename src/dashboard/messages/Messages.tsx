@@ -3,6 +3,7 @@
 // (Reply, Copy, Delete for me), older pages on scroll and a new-messages jump.
 // Ported from renderConversations, renderChat, createChatMessageRow and the
 // #chat-panel handlers in user.js. The price panel arrives with negotiation.
+import { useChatPriceExtras } from "../negotiation/ChatPrice";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useActions } from "../actions";
 import { useDashboard } from "../Dashboard";
@@ -27,7 +28,9 @@ export type ChatExtras = {
   onReport?(otherId: string): void;
 };
 
-export function Messages({ extras = {} }: { extras?: ChatExtras }) {
+export function Messages({ extras: given }: { extras?: ChatExtras }) {
+  const priceExtras = useChatPriceExtras();
+  const extras = given ?? priceExtras;
   const messages = useMessages();
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
