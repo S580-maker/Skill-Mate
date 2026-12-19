@@ -5,12 +5,13 @@ import { BookingRequestProvider } from "./bookings/BookingRequest";
 import { BookingsProvider } from "./bookings/state";
 import { ProviderProfile } from "./marketplace/ProviderProfile";
 import { MarketplaceProvider } from "./marketplace/state";
+import { MessagesProvider } from "./messages/state";
 
 export function Providers({ children }: { children: ReactNode }) {
   return (
-    <MarketplaceProvider><BookingsProvider><BookingRequestProvider>
+    <MarketplaceProvider><MessagesProvider><BookingsProvider><BookingRequestProvider>
       {children}
       <ProviderProfile />
-    </BookingRequestProvider></BookingsProvider></MarketplaceProvider>
+    </BookingRequestProvider></BookingsProvider></MessagesProvider></MarketplaceProvider>
   );
 }

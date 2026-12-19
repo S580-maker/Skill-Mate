@@ -249,7 +249,16 @@ Step 4b, booking requests and time suggestions (done, not live):
 
 Verified: component tests (request with stable insert, past time refused, failed send keeps the draft with Retry, published slots, suggest and accept a time), typecheck, build and `npm test`.
 
-Next steps, one feature each: messages, earnings and payouts, profile and settings, requests and activity.
+Step 5a, messages (done, not live). `src/dashboard/messages/` holds:
+- `data.ts`: conversations from `conversation_directory`, first pages through `get_conversation_message_pages` (falling back to one query per chat), older pages, the legacy columns fallback, reply linking, and drafts, the outbox and hidden messages in browser storage (legacy `skillmate-` keys are migrated).
+- `state.tsx`: idempotent sends through the saved outbox (Retry, retry on load and on reconnect, duplicate-key check), delivery and read receipts, a live channel for the open chat only (messages, presence, typing) with backoff and fallback polling, older pages, `openWith` and `startWith` (`start_conversation`), the unread badge.
+- `Messages.tsx`: list with search, thread with date rows, grouping, replies, ticks, emoji, context menu (Reply, Copy, Delete for me), long press, new-messages jump.
+- Message on cards, in the profile dialog and on booking cards opens the chat.
+- Not moved yet: the price panel and offer cards in chat (step 5b), Report.
+
+Verified: component tests (list and unread, read receipts, reply send and draft, failed send kept for Retry, outbox restore on load, Delete for me, opening from a card), typecheck, build and `npm test`.
+
+Next steps, one feature each: price negotiation in chat (5b), earnings and payouts, profile and settings (with availability and Report), requests and activity, then the switch.
 
 ### Phase 6: admin
 

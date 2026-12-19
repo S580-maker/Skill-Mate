@@ -49,6 +49,8 @@ type MarketplaceValue = {
   newestFirst: boolean; setNewestFirst(on: boolean): void;
   savedCount: number;
   suggestions(): Entry[];
+  // Students the user has blocked: hidden from lists, chats and booking.
+  blocked: string[];
   // The student's own listings (active and paused), newest first.
   ownServices: MarketService[];
   // Replaces or adds one of the student's listings in the loaded data.
@@ -72,6 +74,8 @@ export function useMarketplace(): MarketplaceValue {
   if (!value) throw new Error("useMarketplace must be used inside <MarketplaceProvider>.");
   return value;
 }
+
+const EMPTY: string[] = [];
 
 export function MarketplaceProvider({ children }: { children: ReactNode }) {
   const { profile, env } = useDashboard();
@@ -204,7 +208,7 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
     load, retry: () => setAttempt(count => count + 1), entries, query, setQuery, category, setCategory,
     filters, setFilters, saved, savingIds, toggleSaved, reviewSummary, client, campus, results, suggestions,
     visible: () => results("marketplace"), recent: () => results("recent"), savedList: () => results("saved"),
-    newestFirst, setNewestFirst, savedCount, ownServices, putOwnService, refresh,
+    newestFirst, setNewestFirst, savedCount, ownServices, putOwnService, refresh, blocked: data?.blocked ?? EMPTY,
     ownPortfolio, setOwnPortfolio, profileTarget, openProfile, closeProfile, providerServices,
   };
   return <MarketplaceContext.Provider value={value}>{children}</MarketplaceContext.Provider>;

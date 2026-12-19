@@ -7,6 +7,7 @@ import { filterBookings } from "../../lib/marketplace-utils";
 import { useActions } from "../actions";
 import { useDashboard } from "../Dashboard";
 import { useMarketplace } from "../marketplace/state";
+import { useMessages } from "../messages/state";
 import { useBookingRequest } from "./BookingRequest";
 import { BookingCard, type CardActions } from "./BookingCard";
 import { localDateInputValue, parseLocalAppointment, type Booking } from "./data";
@@ -75,12 +76,19 @@ export function MyBookings() {
   const reviewKey = bookings.pendingReviews.map(item => item.id).sort().join(",");
   const [suggesting, setSuggesting] = useState("");
   const { rebook } = useBookingRequest();
+  const { openWith } = useMessages();
   const later = () => showToast("This opens in a later step of the React dashboard.");
   const actions: CardActions = {
     decide: bookings.setStatus, cancelUnpaid: bookings.cancelUnpaid, cancelUnpaidAsCustomer: bookings.cancelUnpaidAsCustomer,
     pay: booking => void payment.current?.open(booking, providerName(booking.providerId)),
     checkPayment: bookings.checkPayment, review: setReviewing, later,
     suggestTime: booking => setSuggesting(booking.id), respondTime: bookings.respondTime, rebook,
+    message: booking => {
+      const providerView = bookings.isOwn(booking);
+      const otherId = providerView ? booking.customerId : booking.providerId;
+      if (!otherId) { showToast("The other student for this booking could not be identified.", "error"); return; }
+      void openWith(otherId, providerView ? booking.customer || "Student" : providerName(booking.providerId), booking.id);
+    },
   };
 
   return (

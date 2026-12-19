@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { safeImageUrl } from "../../lib/marketplace-utils";
 import { useActions } from "../actions";
 import { useBookingRequest } from "../bookings/BookingRequest";
+import { useMessages } from "../messages/state";
 import { useDashboard } from "../Dashboard";
 import { getCategoryIcon } from "./catalog";
 import type { MarketplaceClient } from "./data";
@@ -112,6 +113,7 @@ export function ProviderProfile() {
   }, [onClose]);
 
   const { openBooking } = useBookingRequest();
+  const { openWith } = useMessages();
   const later = () => showToast("This opens in a later step of the React dashboard.");
   const jump = (heading: string) => {
     const target = [...(content.current?.querySelectorAll("h3") || [])].find(item => item.textContent === heading);
@@ -181,7 +183,7 @@ export function ProviderProfile() {
         </div>
         <div className="detail-actions">
           <button className="button button-outline" id="provider-detail-report" type="button" disabled={!provider} onClick={later}>Report</button>
-          <button className="button button-outline" id="provider-detail-message" type="button" disabled={!provider} onClick={later}>Message</button>
+          <button className="button button-outline" id="provider-detail-message" type="button" disabled={!provider} onClick={() => { if (!provider) return; opener.current = null; dialog.current?.close(); closeProfile(); void openWith(provider.id, provider.name); }}>Message</button>
           <button className="button button-primary" id="provider-detail-book" type="button" disabled={!provider} onClick={() => { if (!profileTarget) return; const { providerId, serviceId } = profileTarget; opener.current = null; dialog.current?.close(); closeProfile(); openBooking(providerId, serviceId); }}>Request booking</button>
         </div>
       </div>

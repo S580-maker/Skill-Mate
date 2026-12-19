@@ -16,6 +16,7 @@ export type CardActions = {
   suggestTime(booking: Booking): void;
   respondTime(booking: Booking, accept: boolean): void;
   rebook(booking: Booking): void;
+  message(booking: Booking): void;
   later(): void;
 };
 
@@ -111,7 +112,7 @@ export function BookingCard({ booking, providerView, providerName, busy, notice,
                 <button className="button button-small button-outline" {...pendingProps} onClick={decide("Completed")}>Mark complete</button>
               </> : null}
           {["Pending", "Confirmed"].includes(status) && !proposal && !awaiting && <button className="subtle-button" {...pendingProps} onClick={() => actions.suggestTime(booking)}>Suggest another time</button>}
-          <button className="subtle-button" onClick={actions.later}>Message</button>
+          <button className="subtle-button" onClick={() => actions.message(booking)}>Message</button>
         </> : <>
           {canPay && <button className="button button-small button-primary" {...pendingProps} onClick={() => actions.pay(booking)}>{booking.paymentStatus === "failed" ? "Retry payment" : "Pay now"}</button>}
           {canCheck && <button className="button button-small button-outline" {...pendingProps} onClick={() => actions.checkPayment(booking)}>Check payment</button>}
@@ -126,7 +127,7 @@ export function BookingCard({ booking, providerView, providerName, busy, notice,
           {status === "Completed" && <button className="button button-small button-outline" onClick={() => actions.rebook(booking)}>Book again</button>}
         </>}
         {booking.priceNegotiationId && <button className="subtle-button" onClick={actions.later}>Open price chat</button>}
-        {!providerView && status !== "Completed" && <button className="subtle-button" onClick={actions.later}>Message</button>}
+        {!providerView && status !== "Completed" && <button className="subtle-button" onClick={() => actions.message(booking)}>Message</button>}
       </div>
     </article>
   );
