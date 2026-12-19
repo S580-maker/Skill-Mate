@@ -265,7 +265,14 @@ Step 5b, price negotiation (done, not live). `src/dashboard/negotiation/` holds:
 
 Verified: component tests (proposal, decimal check, accept to agreed booking, counter, fixed price), typecheck, build and `npm test`.
 
-Next steps, one feature each: earnings and payouts, earnings and payouts, profile and settings (with availability and Report), requests and activity, then the switch.
+Step 6, earnings and payouts (done, not live). `src/dashboard/earnings/` holds:
+- `data.ts`: the `/api/payouts` client (GET state; POST `banks`, `recipient`, `withdraw`, `check`), the withdrawal retry intent in browser storage (same key and reconcile rule as `user.js`: one idempotency key per destination and amount, kept until the server reports a final status), and the status, ledger and balance labels.
+- `Earnings.tsx`: booking results, total and available balance, wallet metrics, Withdraw form (amount checked against the available balance before any request), payout destinations with the bank list filtered by destination type, withdrawal history with Check status, the transaction ledger, completed jobs, and CSV export. The wallet reloads each time Earnings opens, as before.
+- `useChatActions` moved out of `MyBookings` so earnings cards share Message and Open price chat.
+
+Verified: component tests (totals and lists, transfers disabled, bank filter and label, retry key reused after a non-final failure and cleared on success, over-balance refused, Withdraw without a destination, saving a destination, Check status), typecheck, build, `npm test` and the full Vitest suite. Not checked in a browser: the dev page needs a signed-in session and Paystack transfer keys.
+
+Next steps, one feature each: profile and settings (with availability and Report), requests and activity, then the switch.
 
 ### Phase 6: admin
 

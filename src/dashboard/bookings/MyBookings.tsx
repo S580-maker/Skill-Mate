@@ -58,6 +58,29 @@ export function ReviewDialog({ booking, providerName, onClose }: { booking: Book
   );
 }
 
+// Message and Open price chat on booking cards; also used by the earnings list.
+export function useChatActions(providerName: (id: string) => string): Pick<CardActions, "message" | "priceChat"> {
+  const { navigate } = useDashboard();
+  const { showToast } = useActions();
+  const { isOwn } = useBookings();
+  const { openWith, setActive } = useMessages();
+  const { negotiations } = useNegotiation();
+  return {
+    priceChat: booking => {
+      const negotiation = negotiations.find(item => item.id === booking.priceNegotiationId);
+      if (!negotiation) { showToast("This price chat is no longer available.", "error"); return; }
+      setActive(negotiation.conversationId);
+      navigate("messages");
+    },
+    message: booking => {
+      const providerView = isOwn(booking);
+      const otherId = providerView ? booking.customerId : booking.providerId;
+      if (!otherId) { showToast("The other student for this booking could not be identified.", "error"); return; }
+      void openWith(otherId, providerView ? booking.customer || "Student" : providerName(booking.providerId), booking.id);
+    },
+  };
+}
+
 export function MyBookings() {
   const { profile, navigate } = useDashboard();
   const { showToast } = useActions();
@@ -77,26 +100,14 @@ export function MyBookings() {
   const reviewKey = bookings.pendingReviews.map(item => item.id).sort().join(",");
   const [suggesting, setSuggesting] = useState("");
   const { rebook } = useBookingRequest();
-  const { openWith, setActive } = useMessages();
-  const { negotiations } = useNegotiation();
+  const chatActions = useChatActions(providerName);
   const later = () => showToast("This opens in a later step of the React dashboard.");
   const actions: CardActions = {
     decide: bookings.setStatus, cancelUnpaid: bookings.cancelUnpaid, cancelUnpaidAsCustomer: bookings.cancelUnpaidAsCustomer,
     pay: booking => void payment.current?.open(booking, providerName(booking.providerId)),
     checkPayment: bookings.checkPayment, review: setReviewing, later,
     suggestTime: booking => setSuggesting(booking.id), respondTime: bookings.respondTime, rebook,
-    priceChat: booking => {
-      const negotiation = negotiations.find(item => item.id === booking.priceNegotiationId);
-      if (!negotiation) { showToast("This price chat is no longer available.", "error"); return; }
-      setActive(negotiation.conversationId);
-      navigate("messages");
-    },
-    message: booking => {
-      const providerView = bookings.isOwn(booking);
-      const otherId = providerView ? booking.customerId : booking.providerId;
-      if (!otherId) { showToast("The other student for this booking could not be identified.", "error"); return; }
-      void openWith(otherId, providerView ? booking.customer || "Student" : providerName(booking.providerId), booking.id);
-    },
+    ...chatActions,
   };
 
   return (
