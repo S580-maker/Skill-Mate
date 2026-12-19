@@ -9,7 +9,6 @@ import { matches, normalize } from "../../lib/smart-search";
 import { useActions } from "../actions";
 import { useDashboard } from "../Dashboard";
 import { serviceCategories } from "./catalog";
-import { ProviderProfile } from "./ProviderProfile";
 import { loadMarketplace, setProviderSaved, type Listing, type MarketService, type Marketplace, type MarketplaceClient, type PortfolioItem } from "./data";
 
 export type Entry = Listing;
@@ -208,6 +207,5 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
     newestFirst, setNewestFirst, savedCount, ownServices, putOwnService, refresh,
     ownPortfolio, setOwnPortfolio, profileTarget, openProfile, closeProfile, providerServices,
   };
-  // The profile dialog lives here so every section can open it.
-  return <MarketplaceContext.Provider value={value}>{children}<ProviderProfile /></MarketplaceContext.Provider>;
+  return <MarketplaceContext.Provider value={value}>{children}</MarketplaceContext.Provider>;
 }

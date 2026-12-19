@@ -241,7 +241,15 @@ Step 4a, bookings list, status changes, payments and reviews (done, not live). `
 
 Verified: component tests (status mapping, sent/received split, accept, failed decline rollback, verify completion, review, checkout amounts, processing payment not cancelled), typecheck, build and `npm test`.
 
-Next steps, one feature each: bookings 4b (time suggestions, booking request form), messages, earnings and payouts, profile and settings, requests and activity.
+Step 4b, booking requests and time suggestions (done, not live):
+- `bookings/BookingRequest.tsx`: the booking dialog as a provider any section can open (`useBookingRequest().openBooking`, `rebook`). Service switch, price summary, agreed-price review and confirmation, published-hours slots through `available_provider_slots` or a free time, location choices by delivery method, notes, an optimistic pending card, the idempotent insert (or `create_booking_from_price_agreement`), duplicate handling, and reopening the draft with Retry on failure.
+- `bookings/journey.ts`: the tab drafts, request ids and fixed-name journey events from `journey-state.js`.
+- Suggest another time (`propose_booking_appointment`) and the customer's answer (`respond_booking_appointment`, optimistic with rollback).
+- Request booking on provider cards and in the profile dialog, and Book again, now open the dialog. Quote requests and "Negotiate in chat" wait for the messages step (`RequestHooks.discuss`).
+
+Verified: component tests (request with stable insert, past time refused, failed send keeps the draft with Retry, published slots, suggest and accept a time), typecheck, build and `npm test`.
+
+Next steps, one feature each: messages, earnings and payouts, profile and settings, requests and activity.
 
 ### Phase 6: admin
 

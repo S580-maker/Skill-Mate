@@ -7,8 +7,9 @@ import { filterBookings } from "../../lib/marketplace-utils";
 import { useActions } from "../actions";
 import { useDashboard } from "../Dashboard";
 import { useMarketplace } from "../marketplace/state";
+import { useBookingRequest } from "./BookingRequest";
 import { BookingCard, type CardActions } from "./BookingCard";
-import type { Booking } from "./data";
+import { localDateInputValue, parseLocalAppointment, type Booking } from "./data";
 import { PaymentDialog, type PaymentDialogHandle } from "./PaymentDialog";
 import { useBookings } from "./state";
 
@@ -72,11 +73,14 @@ export function MyBookings() {
   const allCount = bookings.bookings.filter(booking => bookings.isOwn(booking) === (direction === "received")).length;
   const newRequests = bookings.bookings.filter(booking => bookings.isOwn(booking) && booking.status === "Pending" && !booking.providerAcceptedAt).length;
   const reviewKey = bookings.pendingReviews.map(item => item.id).sort().join(",");
+  const [suggesting, setSuggesting] = useState("");
+  const { rebook } = useBookingRequest();
   const later = () => showToast("This opens in a later step of the React dashboard.");
   const actions: CardActions = {
     decide: bookings.setStatus, cancelUnpaid: bookings.cancelUnpaid, cancelUnpaidAsCustomer: bookings.cancelUnpaidAsCustomer,
     pay: booking => void payment.current?.open(booking, providerName(booking.providerId)),
     checkPayment: bookings.checkPayment, review: setReviewing, later,
+    suggestTime: booking => setSuggesting(booking.id), respondTime: bookings.respondTime, rebook,
   };
 
   return (
@@ -109,6 +113,45 @@ export function MyBookings() {
       </div>
       <ReviewDialog booking={reviewing} providerName={reviewing ? providerName(reviewing.providerId) : ""} onClose={() => setReviewing(null)} />
       <PaymentDialog ref={payment} />
+      <SuggestTimeDialog bookingId={suggesting} onClose={() => setSuggesting("")} />
     </section>
+  );
+}
+
+// Ported from the #appointment-proposal-form handler in user.js.
+function SuggestTimeDialog({ bookingId, onClose }: { bookingId: string; onClose(): void }) {
+  const { proposeTime } = useBookings();
+  const { showToast } = useActions();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState("10:00");
+  useEffect(() => {
+    if (!bookingId) return;
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    setDate(localDateInputValue(tomorrow));
+    setTime("10:00");
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }, [bookingId]);
+  const close = () => { dialog.current?.close(); onClose(); };
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const at = parseLocalAppointment(date, time);
+    if (!at || at <= new Date()) { showToast("Choose a future date and time.", "error"); return; }
+    if (await proposeTime(bookingId, at)) close();
+  };
+  return (
+    <dialog ref={dialog} className="app-modal" id="appointment-proposal-modal" aria-labelledby="appointment-proposal-title" onClose={onClose}>
+      <form className="modal-frame" id="appointment-proposal-form" onSubmit={submit}>
+        <button className="modal-close" type="button" aria-label="Close" onClick={close}>×</button>
+        <p className="eyebrow">BOOKING SCHEDULE</p><h2 id="appointment-proposal-title">Suggest another time</h2>
+        <p className="modal-description">The customer must approve this time. The booking stays unconfirmed until they respond.</p>
+        <div className="form-row">
+          <label>Suggested date<input id="appointment-proposal-date" type="date" required min={localDateInputValue()} value={date} onChange={event => setDate(event.target.value)} /></label>
+          <label>Suggested time<input id="appointment-proposal-time" type="time" required value={time} onChange={event => setTime(event.target.value)} /></label>
+        </div>
+        <button className="button button-primary modal-submit" type="submit">Send time suggestion</button>
+      </form>
+    </dialog>
   );
 }

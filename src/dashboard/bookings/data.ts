@@ -128,3 +128,18 @@ export function statusFailureMessage(error: { message?: string; code?: string })
   }
   return "Could not update this booking. Refresh and try again.";
 }
+
+// A local date (YYYY-MM-DD) and time (HH:MM) as a Date, or null when either is
+// invalid or does not exist (for example 31 February). From user.js.
+export function parseLocalAppointment(dateValue: string, timeValue: string): Date | null {
+  const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateValue);
+  const timeParts = /^(\d{2}):(\d{2})$/.exec(timeValue);
+  if (!dateParts || !timeParts) return null;
+  const [, year, month, day] = dateParts.map(Number);
+  const [, hour, minute] = timeParts.map(Number);
+  if (month < 1 || month > 12 || hour > 23 || minute > 59) return null;
+  const appointment = new Date(year, month - 1, day, hour, minute, 0, 0);
+  if (appointment.getFullYear() !== year || appointment.getMonth() !== month - 1
+    || appointment.getDate() !== day || appointment.getHours() !== hour || appointment.getMinutes() !== minute) return null;
+  return appointment;
+}

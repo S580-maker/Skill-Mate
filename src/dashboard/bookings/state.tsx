@@ -8,7 +8,7 @@ import { useDashboard } from "../Dashboard";
 import type { MarketplaceClient } from "../marketplace/data";
 import { useMarketplace } from "../marketplace/state";
 import {
-  isAwaitingPayment, isTerminal, loadBookings, requestPayment, statusFailureMessage, terminalPaymentMessage, toDatabaseStatus, type Booking,
+  isAwaitingPayment, isTerminal, loadBookings, localDateInputValue, requestPayment, statusFailureMessage, terminalPaymentMessage, toDatabaseStatus, type Booking,
 } from "./data";
 
 export type BookingsClient = MarketplaceClient & {
@@ -33,6 +33,13 @@ type BookingsValue = {
   checkPayment(booking: Booking): void;
   markPaymentFailed(bookingId: string): void;
   submitReview(booking: Booking, rating: number, text: string): Promise<boolean>;
+  // Provider suggests a new time; resolves true once sent.
+  proposeTime(bookingId: string, at: Date): Promise<boolean>;
+  // Shows a request that is still being sent at the top of Sent bookings.
+  addPending(booking: Partial<Booking> & Pick<Booking, "id" | "serviceId" | "providerId" | "customerId" | "service" | "status">): void;
+  removePending(id: string): void;
+  // Customer accepts or keeps the original time.
+  respondTime(booking: Booking, accept: boolean): void;
   pendingReviews: Booking[];
 };
 
@@ -220,6 +227,54 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
     });
   }, [client, profile.id, refreshMarketplace, run, showToast]);
 
+  const proposeTime = useCallback((bookingId: string, at: Date) => {
+    if (!client) return Promise.resolve(false);
+    return run(async () => {
+      const { error } = await client.rpc("propose_booking_appointment", { p_booking_id: bookingId, p_proposed_at: at.toISOString() });
+      if (error) throw error;
+      await refresh();
+      showToast("Time suggestion sent. The booking will stay unconfirmed until the customer responds.");
+    }, "Could not send this time suggestion.");
+  }, [client, refresh, run, showToast]);
+
+  const respondTime = useCallback((booking: Booking, accept: boolean) => {
+    if (!client || !booking.pendingAppointmentProposalId) return;
+    const previous = { scheduledAt: booking.scheduledAt, date: booking.date, time: booking.time,
+      pendingAppointmentProposalId: booking.pendingAppointmentProposalId, pendingAppointmentAt: booking.pendingAppointmentAt };
+    const optimistic: Partial<Booking> = { pendingAppointmentProposalId: "", pendingAppointmentAt: "" };
+    if (accept && booking.pendingAppointmentAt) {
+      const at = new Date(booking.pendingAppointmentAt);
+      Object.assign(optimistic, { scheduledAt: booking.pendingAppointmentAt, date: localDateInputValue(at), time: at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) });
+    }
+    void run(async () => {
+      const { error } = await client.rpc("respond_booking_appointment", { p_proposal_id: previous.pendingAppointmentProposalId, p_accept: accept });
+      if (error) throw error;
+      const refreshed = await refresh();
+      showToast(!refreshed ? "Your response was saved. Reload the page to refresh the latest booking details."
+        : accept ? booking.status === "Confirmed" ? "Suggested time accepted. The confirmed booking schedule is updated."
+          : "Suggested time accepted. The provider can now confirm the booking."
+          : "Suggested time declined. The original appointment time remains.", refreshed ? "success" : "error");
+    }, "Could not respond to the suggested appointment.", {
+      loadingMessage: "Updating appointment…",
+      optimistic: () => patch(booking.id, optimistic), rollback: () => patch(booking.id, previous),
+    });
+  }, [client, refresh, run, showToast]);
+
+  const addPending = useCallback((booking: Partial<Booking> & Pick<Booking, "id" | "serviceId" | "providerId" | "customerId" | "service" | "status">) => {
+    setBookings(list => [{
+      customer: "", category: "", scheduledAt: "", date: "", time: "", durationMinutes: 60, price: 0, listedPrice: 0, currency: "GHS",
+      type: "Individual", groupId: null, note: "", workStartedAt: null, providerAcceptedAt: null, customerCompletedAt: null,
+      paymentStatus: "not_required", latestPaymentStatus: "", latestPaymentReference: "", providerEarningsStatus: "", paymentServiceAmountMinor: 0,
+      priceNegotiationId: "", priceAgreementId: "", scopeSnapshot: "", requestedLocation: "",
+      pendingAppointmentProposalId: "", pendingAppointmentAt: "", otherLocation: "", ...booking,
+    }, ...list]);
+    setPendingIds(ids => new Set(ids).add(booking.id));
+  }, []);
+  const removePending = useCallback((id: string) => {
+    setBookings(list => list.filter(item => item.id !== id));
+    setPendingIds(ids => { const next = new Set(ids); next.delete(id); return next; });
+  }, []);
+
   // The sidebar badge counts bookings that are still open.
   useEffect(() => {
     setCount("bookings", bookings.filter(booking => !["Declined", "Cancelled", "Completed"].includes(booking.status)).length);
@@ -232,7 +287,7 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
 
   const value: BookingsValue = {
     load, bookings: withReviews, pendingIds, notices, isOwn, refresh, setStatus, cancelUnpaid, cancelUnpaidAsCustomer,
-    checkPayment, markPaymentFailed, submitReview, pendingReviews,
+    checkPayment, markPaymentFailed, submitReview, pendingReviews, proposeTime, respondTime, addPending, removePending,
   };
   return <BookingsContext.Provider value={value}>{children}</BookingsContext.Provider>;
 }

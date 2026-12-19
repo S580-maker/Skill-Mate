@@ -4,7 +4,7 @@ import { Dashboard, type ShellWindow } from "../Dashboard";
 import type { DashboardClient } from "../session";
 import { Discover } from "./Discover";
 import { Saved } from "./Saved";
-import { MarketplaceProvider } from "./state";
+import { Providers } from "../providers";
 
 beforeAll(() => {
   window.matchMedia = ((query: string) => ({ matches: false, media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false })) as typeof window.matchMedia;
@@ -67,7 +67,7 @@ function setup(options: Parameters<typeof fakeClient>[0] = {}) {
     location: { replace: () => {} }, setTimeout: window.setTimeout.bind(window), clearTimeout: window.clearTimeout.bind(window),
     skillflexLoading: { pageMarkup: () => "", markup: () => '<div class="sk-stack"></div>', showError: target => { target.textContent = "Load failed"; } },
   };
-  const view = render(<Dashboard window={env} sections={{ home: <Discover />, saved: <Saved /> }} wrapper={MarketplaceProvider} />);
+  const view = render(<Dashboard window={env} sections={{ home: <Discover />, saved: <Saved /> }} wrapper={Providers} />);
   const $ = <T extends Element = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
   const titles = (grid = "#marketplace-grid") => [...document.querySelectorAll(`${grid} .provider-card h3`)].map(node => node.textContent);
   return { view, $, titles, writes };

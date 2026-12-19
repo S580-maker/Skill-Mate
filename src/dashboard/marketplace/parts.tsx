@@ -9,6 +9,7 @@ import { deliveryLabels } from "../../lib/service-form-utils";
 import { useActions } from "../actions";
 import { useDashboard } from "../Dashboard";
 import { categoryOutlinePaths, getCategoryIcon, serviceCategories } from "./catalog";
+import { useBookingRequest } from "../bookings/BookingRequest";
 import type { MarketplaceClient } from "./data";
 import type { Entry } from "./state";
 import { useMarketplace } from "./state";
@@ -53,7 +54,7 @@ export function Avatar({ provider }: { provider: Entry }) {
   );
 }
 
-// Buttons for booking and messages open features that move to
+// Buttons for messages open features that move to
 // React in later steps; until then they explain that in a toast.
 function useLaterFeature() {
   const { showToast } = useActions();
@@ -65,6 +66,7 @@ export function ProviderCard({ provider }: { provider: Entry }) {
   const { client, saved, savingIds, toggleSaved, reviewSummary, openProfile } = useMarketplace();
   const later = useLaterFeature();
   const showProfile = () => openProfile(provider.id, provider.serviceId);
+  const { openBooking } = useBookingRequest();
   const [coverFailed, setCoverFailed] = useState(false);
   const own = provider.id === profile.id;
   const isSaved = saved.includes(provider.id);
@@ -93,7 +95,7 @@ export function ProviderCard({ provider }: { provider: Entry }) {
         <div className="provider-card-footer"><span className="price"><small>Price</small>{priceLabel(provider)}</span>
           {own ? <span className="own-listing-label">Your listing</span> : <span className="card-actions">
             <button type="button" className="icon-button card-message" aria-label={`Message ${provider.name}`} onClick={later}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12 7.7L3 21l1.8-6A8.5 8.5 0 1 1 21 11.5Z" /><path d="M8 11h8" /></svg></button>
-            <button type="button" className="button button-small button-primary" onClick={later}>{provider.priceType === "range" ? "Request a quote" : "Request booking"}</button>
+            <button type="button" className="button button-small button-primary" onClick={() => openBooking(provider.id, provider.serviceId)}>{provider.priceType === "range" ? "Request a quote" : "Request booking"}</button>
           </span>}
         </div>
       </div>
