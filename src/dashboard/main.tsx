@@ -1,4 +1,12 @@
 import { mountPage } from "../pages/mount";
+import { MyBookings } from "./bookings/MyBookings";
 import { Dashboard } from "./Dashboard";
+import { Discover } from "./marketplace/Discover";
+import { Saved } from "./marketplace/Saved";
+import { MyListings } from "./provider/MyListings";
+import { Providers } from "./providers";
 
-mountPage({ "dashboard-root": <Dashboard /> });
+// Sections that have moved to React; the rest show placeholders.
+const sections = { home: <Discover />, saved: <Saved />, provider: <MyListings />, bookings: <MyBookings /> };
+
+mountPage({ "dashboard-root": <Dashboard sections={sections} wrapper={Providers} /> });

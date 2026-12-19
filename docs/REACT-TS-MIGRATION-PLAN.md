@@ -205,13 +205,59 @@ The dev-only entry is `dev/dashboard.html`. Run `npm run dev` (Express) and `npm
 
 Verified: component tests for the session gate and the shell, `test:release`, and a layout comparison against `index.html` in Chrome at 1280 and 390 px. The shell boxes match; the only offsets are the 15 px scrollbar, which the short placeholder sections do not show.
 
-Next steps, one feature each: marketplace (Discover, search, saved), bookings, messages, listings and services, earnings and payouts, profile and settings, requests and activity.
+Step 2, the marketplace (done, not live). `src/dashboard/marketplace/` holds:
+- `data.ts`: the marketplace part of `loadSupabaseState` (provider directory, own services, saved services, blocks, reviews, portfolio, minimum prices, published hours) and the saved-provider write.
+- `state.tsx`: search (typo and synonym tolerant, via `src/lib/smart-search.ts`, now the source of the generated `smart-search.js`), categories, filters, campus ranking, newest-first mode, and saving with rollback on failure.
+- `Discover.tsx` (markup generated from `#view-home` in `index.html`), `Saved.tsx`, and `parts.tsx` (provider card, category chips and dialog, search suggestions, loading and failure states).
+- The shell gained the `page-content` wrapper and the Storyset footer that `index.html` has inside `<main>`, and a context (`useDashboard`) that sections use.
+- Card buttons for profiles, booking and messages show a "later step" toast until those features move. Online campus requests in the featured grid come with the requests step.
+
+Verified: component tests (search, categories, filters, newest first, save and failed save, empty Saved), `test:release`, and in Chrome against `index.html` with the same data: search keys (arrows, Escape, suggestion pick), category dialog focus, Ctrl+K, saving, and element boxes identical at 1280 and 390 px.
+
+Step 3a, listings and the service editor (done, not live). `src/dashboard/provider/` holds:
+- `MyListings.tsx`: the `#view-provider` summary, profile card and own listings with Edit and Pause/Activate (optimistic, rolled back on failure). Ported from `renderListings`, the provider part of `renderAll` and the `#listing-list` handler in `user.js`.
+- `ServiceEditor.tsx`: `service-form.js` as a component. Same two-step flow (details, then preview), schema check, private minimum price load, cover image checks and re-encode, `save_service_listing` RPC, and clean-up of replaced covers.
+- The marketplace state gained `ownServices`, `putOwnService` and `refresh` (a failed reload after a saved change keeps the change).
+- Not moved yet: availability hours, Edit profile, and the request and earnings figures (shown as "—").
+
+Verified: component tests (list order, empty state, pause, failed pause, validate-preview-publish, failed save), typecheck, build and `npm test`. Not checked in a browser: the dev page needs a signed-in session.
+
+Step 3b, the portfolio and the provider profile dialog (done, not live):
+- `provider/Portfolio.tsx`: "Your portfolio" with the add dialog (type and 1 MB checks, re-encode to WebP, upload, insert, image clean-up on a failed insert) and removal (row, then image). Ported from `renderPortfolio` and the `#portfolio-form` and `#portfolio-grid` handlers in `user.js`.
+- `marketplace/ProviderProfile.tsx`: `provider-profile.js` as a dialog mounted by `MarketplaceProvider`, opened from a provider card's title, cover or avatar. Services, evidence and published-hours note, education and skills, a fresh signed CV link with retry, work samples, reviews newest first. Focus returns to the opener on close.
+- Data gained `ownPortfolio` (with image paths for removal) and the time zone of published hours.
+- Booking, messages, offers, reports and group requests in the dialog still show the "later step" toast.
+
+Verified: component tests (add, failed add, empty form, remove with image; profile contents, CV link, CV retry, no CV), typecheck, build and `npm test`. Not checked in a browser: the dev page needs a signed-in session.
+
+TanStack Query (decided 2026-12-19): not adopted. Each feature keeps its data in its own React context (`MarketplaceProvider`, `BookingsProvider`, combined in `src/dashboard/providers.tsx`) with an explicit `refresh()` after saved changes. A second data layer would add a dependency without a current problem to solve; revisit if caching across pages becomes one.
+
+Step 4a, bookings list, status changes, payments and reviews (done, not live). `src/dashboard/bookings/` holds:
+- `data.ts`: `booking_directory` loading with shared locations, status mapping (`toLocalBookingStatus`/`toDatabaseStatus`), payment helpers and the booking failure messages from `user.js`.
+- `state.tsx`: optimistic status changes through `accept_booking_request`, `start_booking_work` and `update_booking_status` with rollback; provider and customer unpaid cancellations (a customer's cancellation verifies a processing payment first and cancels only after Paystack confirms it failed); payment checks; reviews.
+- `PaymentDialog.tsx`: server quote, `/api/payments/initialize`, Paystack inline with server amounts, webhook polling through `/api/payments/verify`.
+- `BookingCard.tsx`, `MyBookings.tsx`: sent/received and filters, progress steps, review reminder and dialog. The sidebar badge and the My listings request and month figures now come from bookings.
+- Still showing the "later step" toast: suggesting or answering another time, Book again, Message and price chat.
+
+Verified: component tests (status mapping, sent/received split, accept, failed decline rollback, verify completion, review, checkout amounts, processing payment not cancelled), typecheck, build and `npm test`.
+
+Step 4b, booking requests and time suggestions (done, not live):
+- `bookings/BookingRequest.tsx`: the booking dialog as a provider any section can open (`useBookingRequest().openBooking`, `rebook`). Service switch, price summary, agreed-price review and confirmation, published-hours slots through `available_provider_slots` or a free time, location choices by delivery method, notes, an optimistic pending card, the idempotent insert (or `create_booking_from_price_agreement`), duplicate handling, and reopening the draft with Retry on failure.
+- `bookings/journey.ts`: the tab drafts, request ids and fixed-name journey events from `journey-state.js`.
+- Suggest another time (`propose_booking_appointment`) and the customer's answer (`respond_booking_appointment`, optimistic with rollback).
+- Request booking on provider cards and in the profile dialog, and Book again, now open the dialog. Quote requests and "Negotiate in chat" wait for the messages step (`RequestHooks.discuss`).
+
+Verified: component tests (request with stable insert, past time refused, failed send keeps the draft with Retry, published slots, suggest and accept a time), typecheck, build and `npm test`.
+
+Next steps, one feature each: messages, earnings and payouts, profile and settings, requests and activity.
 
 ### Phase 6: admin
 
 Migrate `api/_lib/admin.html` with `admin-auth.js` and `admin-journey.js`. The output goes to the protected path (Invariant 2). Port the `admin-*.test.js` tests.
 
 ### Phase 7: cleanup (destructive, separate approval)
+
+Early cleanup (approved 2026-12-15): files no page loads anymore were deleted on the Phase 5 branch: `auth.js`, `onboarding.js`, `forgot-password.js`, `reset.js`, `landing.js`, `landing.css`, `landing-gold.css`, `landing-motion.js`, `landing-motion.css`, `aurora.js`, `aurora.css`, `journey.css`, `booking-ui.js` (never loaded; `user.js` has its own copy), and the generated `auth-utils.js`, `ghana-universities.js` and `booking-policy.js` (removed from `scripts/build-legacy-lib.cjs`; their TypeScript sources stay). Tests that read them now use `src/lib` or were moved to Vitest. Everything `index.html` and `admin.html` load stays until those pages move.
 
 Do this only after every page has run on React in production with no rollback needed:
 

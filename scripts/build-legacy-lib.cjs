@@ -1,4 +1,5 @@
 // Generates the classic-script copies of src/lib/*.ts that legacy pages load.
+// Only modules a classic page still loads are listed; React pages import src/lib.
 // Each output keeps its original file name, global and UMD shape, so pages,
 // `require()` in Node tests and vm-based tests use the TypeScript source
 // unchanged. Run after editing src/lib; `--check` fails if outputs are stale.
@@ -13,13 +14,11 @@ const root = path.resolve(__dirname, '..');
 const windowOrGlobal = 'typeof window === "undefined" ? globalThis : window';
 const modules = [
   { name: 'api-client', global: 'skillflexApi', root: windowOrGlobal },
-  { name: 'booking-policy', global: 'skillflexBookingPolicy', root: windowOrGlobal },
   { name: 'csv-utils', global: 'skillflexCsv', root: windowOrGlobal },
   { name: 'marketplace-utils', global: 'skillflexMarketplace', root: windowOrGlobal },
+  { name: 'smart-search', global: 'skillflexSmartSearch', root: windowOrGlobal },
   { name: 'marketplace-growth-utils', global: 'skillflexGrowthUtils', root: windowOrGlobal },
   { name: 'service-form-utils', global: 'skillflexServiceUtils', root: 'globalThis' },
-  { name: 'auth-utils', global: 'skillflexAuthUtils', root: 'globalThis' },
-  { name: 'ghana-universities', global: 'SKILLFLEX_UNIVERSITY_DIRECTORY', root: windowOrGlobal },
   { name: 'theme', run: 'initializeTheme', root: windowOrGlobal },
   { name: 'supabase-client', run: 'installSupabaseClient', root: windowOrGlobal },
 ];

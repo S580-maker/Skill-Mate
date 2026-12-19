@@ -138,7 +138,7 @@ test("completion persistence keeps provider verification pending through renders
       const calls = [];
       let finishWrite;
       const context = {
-        window: { skillflexBookingPolicy: require("../booking-policy") },
+        window: {},
         state, pendingBookingStatuses: new Map(),
         isOwnBooking: () => scenario.provider,
         toDatabaseStatus: value => value.toLowerCase(),

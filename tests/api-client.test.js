@@ -1,21 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const policy = require("../booking-policy");
 const api = require("../api-client");
-
-test("booking next steps identify the actor throughout both sides of the lifecycle", () => {
-  for (const [status, providerOwner, customerOwner] of [
-    ["Pending", "You", "Provider"], ["Confirmed", "You", "Provider"],
-    ["In progress", "You", "Provider"], ["Awaiting verification", "Customer", "You"],
-    ["Completed", "Complete", "Complete"], ["Cancelled", "Closed", "Closed"], ["Declined", "Closed", "Closed"],
-  ]) {
-    assert.equal(policy.nextStep({ status }, true).owner, providerOwner);
-    assert.equal(policy.nextStep({ status }, false).owner, customerOwner);
-  }
-  assert.equal(policy.nextStep({ status: "Pending", pendingAppointmentProposalId: "proposal" }, false).owner, "You");
-  assert.equal(policy.localStatus("Completed", true), "Awaiting verification");
-  assert.equal(policy.localStatus("Completed", false), "Completed");
-});
 
 test("shared API preserves status codes and OTP error codes without retrying writes", async () => {
   let calls = 0;
