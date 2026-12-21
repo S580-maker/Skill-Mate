@@ -18,7 +18,6 @@ export type CardActions = {
   rebook(booking: Booking): void;
   message(booking: Booking): void;
   priceChat(booking: Booking): void;
-  later(): void;
 };
 
 export function formatDate(value: string): string {

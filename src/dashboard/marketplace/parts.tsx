@@ -6,7 +6,6 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { popularCategories, safeImageUrl } from "../../lib/marketplace-utils";
 import { deliveryLabels } from "../../lib/service-form-utils";
-import { useActions } from "../actions";
 import { useDashboard } from "../Dashboard";
 import { categoryOutlinePaths, getCategoryIcon, serviceCategories } from "./catalog";
 import { useBookingRequest } from "../bookings/BookingRequest";
@@ -55,17 +54,9 @@ export function Avatar({ provider }: { provider: Entry }) {
   );
 }
 
-// Buttons for messages open features that move to
-// React in later steps; until then they explain that in a toast.
-function useLaterFeature() {
-  const { showToast } = useActions();
-  return () => showToast("This opens in a later step of the React dashboard.");
-}
-
 export function ProviderCard({ provider }: { provider: Entry }) {
   const { profile } = useDashboard();
   const { client, saved, savingIds, toggleSaved, reviewSummary, openProfile } = useMarketplace();
-  const later = useLaterFeature();
   const showProfile = () => openProfile(provider.id, provider.serviceId);
   const { openBooking } = useBookingRequest();
   const { openWith } = useMessages();

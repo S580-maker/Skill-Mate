@@ -251,7 +251,10 @@ export type DashboardContextValue = { profile: StudentProfile; env: ShellWindow;
   // Applies saved profile changes everywhere and returns the new profile.
   updateProfile(patch: Partial<StudentProfile>): StudentProfile;
   // The account feature supplies the campus verification dialog and status to the menu.
-  setVerification(verification: Verification): void };
+  setVerification(verification: Verification): void;
+  // The notifications feature supplies the bell.
+  setBell(bell: Bell): void };
+export type Bell = { count: number; ringing: boolean; open(): void };
 export type Verification = { waiting: boolean; open(): void };
 const DashboardContext = createContext<DashboardContextValue | null>(null);
 export function useDashboard(): DashboardContextValue {
@@ -292,6 +295,7 @@ function Shell({ profile: loadedProfile, env, sections, wrapper: Wrapper = Passt
     return latestProfile.current;
   }, []);
   const [verification, setVerification] = useState<Verification>();
+  const [bell, setBell] = useState<Bell>();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [counts, setCounts] = useState<Counts>({ bookings: 0, messages: 0 });
@@ -399,13 +403,14 @@ function Shell({ profile: loadedProfile, env, sections, wrapper: Wrapper = Passt
           </div>
           <div className="breadcrumbs" hidden><strong id="breadcrumb-title">{pageTitles[page]}</strong></div>
           <div className="topbar-actions">
-            <button className="icon-button notification-button" id="notifications-button" aria-haspopup="dialog" aria-controls="notifications-modal" type="button" aria-label="Notifications"><BellIcon /></button>
+            <button className={bell?.ringing ? "icon-button notification-button is-ringing" : "icon-button notification-button"} id="notifications-button" aria-haspopup="dialog" aria-controls="notifications-modal" type="button" aria-label={bell?.count ? `Notifications, ${bell.count} unread` : "Notifications"} onClick={() => bell?.open()}><BellIcon />
+              <span className="notification-count" aria-hidden="true" hidden={!bell?.count}>{(bell?.count ?? 0) > 99 ? "99+" : bell?.count}</span></button>
             <a className="student-profile-link" id="student-profile-link" href="#profile-settings" data-page-link="profile-settings" aria-label="Open your profile" onClick={go("profile-settings")}>You</a>
           </div>
         </header>
         <button className="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Close navigation" hidden={!sidebarOpen} onClick={() => closeSidebar(true)}></button>
         <main id="main-content" tabIndex={-1} className="main-content">
-          <DashboardContext.Provider value={{ profile, env, page, navigate, setCount, updateProfile, setVerification }}>
+          <DashboardContext.Provider value={{ profile, env, page, navigate, setCount, updateProfile, setVerification, setBell }}>
             <div className="page-content">
               <Wrapper>
                 {(Object.keys(pageTitles) as Page[]).map(view => (

@@ -104,9 +104,8 @@ function createServer(siteRoot = root) {
   });
 }
 
-async function start() {
+async function start({ server = createServer(path.resolve(process.env.SKILLFLEX_TEST_ROOT || root)) } = {}) {
   const output = fs.mkdtempSync(path.join(os.tmpdir(), "skillflex-loading-"));
-  const server = createServer(path.resolve(process.env.SKILLFLEX_TEST_ROOT || root));
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   const executable = process.env.CHROME_PATH || [

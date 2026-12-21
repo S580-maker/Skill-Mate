@@ -289,7 +289,14 @@ Step 8, requests and activity (done, not live):
 
 Verified: component tests (board filters, post and failed post, reply, duplicate report, close and rollback, messaging a responder, load failure and paging, featured requests, activity counts), typecheck, build, `npm test`, the full Vitest suite and `test:build`. Not checked in a browser: the dev page needs a signed-in session.
 
-Still to move before the switch: Help & support (support tickets and contacts), the notifications dialog and group requests ("Book with friends").
+Step 9, support, notifications, groups and a signed-in browser check (done, not live):
+- `src/dashboard/support/`: common questions, support tickets (an uploaded screenshot is deleted when the ticket fails) and contact links.
+- `src/dashboard/notifications/`: the bell badge (refreshed each minute and when the tab returns) and the dialog: open the booking, chat or board, mark as read and delete by button or swipe, with rollback.
+- `src/dashboard/groups/`: "Book with friends": join, leave and start a group.
+- `npm run test:dashboard` (`tests/react-dashboard-browser-check.cjs`): builds the dev entry, serves it with the production CSP and drives it signed in, in headless Chrome. The real Supabase SDK talks to an in-memory server (`tests/support/fake-supabase.cjs`), so database rules, Paystack, push delivery and realtime are not covered.
+- Fixed by that check: My bookings and Messages were invisible, because each wrapped itself in a second `.view` section that the CSS hides.
+
+Before the switch: restore the saved search and filters on Discover (`journey-state.js`, "Your search and filters were restored for this tab"), and check the dashboard once against the real Supabase project. Then the switch.
 
 ### Phase 6: admin
 

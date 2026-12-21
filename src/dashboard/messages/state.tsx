@@ -35,6 +35,8 @@ type MessagesValue = {
   // Starts a chat with a first message, as the Message dialog does.
   startWith(otherId: string, name: string, text: string, bookingId?: string | null): Promise<boolean>;
   refresh(): Promise<void>;
+  // Opens an existing chat by id, loading it first if it is new.
+  openChat(chatId: string): Promise<boolean>;
   // Adds a chat already created by start_conversation (with its first page).
   ensureChat(chatId: string, otherId: string, name: string): Promise<void>;
   // Sends through the outbox and resolves whether the server confirmed it.
@@ -102,6 +104,7 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
       id: conversation.id, otherId: conversation.otherId, name: conversation.name,
       messages: withOutbox(conversation.id, retainLocal(current.find(chat => chat.id === conversation.id)?.messages || [], pages.get(conversation.id) || [], profile.id)),
     })));
+    return conversations;
   }, [client, profile.id, warnMetadata, withOutbox]);
 
   useEffect(() => {
@@ -396,6 +399,14 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
     navigate("messages");
   }, bookingId ? "Could not open this booking conversation." : "Could not open this conversation.", { loadingMessage: "Opening conversation…" }), [navigate, run, startConversation]);
 
+  const openChat = useCallback((chatId: string) => run(async () => {
+    if (!chatsRef.current.some(chat => chat.id === chatId) && !(await fetchAll()).some(chat => chat.id === chatId)) {
+      throw Object.assign(new Error("Conversation not found."), { userMessage: "This conversation is no longer available." });
+    }
+    setActiveId(chatId);
+    navigate("messages");
+  }, "Could not open this conversation.", { loadingMessage: "Opening conversation…" }), [fetchAll, navigate, run]);
+
   const startWith = useCallback((otherId: string, name: string, text: string, bookingId: string | null = null) => run(async () => {
     const trimmed = text.trim();
     if (!trimmed) throw Object.assign(new Error("Write a message before sending."), { userMessage: "Write a message before sending." });
@@ -416,7 +427,7 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
   const value: MessagesValue = {
     load, chats: visibleChats, activeId, setActive: setActiveId, presence: (activeId && presence[activeId]) || {}, hidden, hide, unread,
     hasOlder: chatId => Boolean(older.get(chatId)), loadOlder, send, retry, draft: chatId => drafts[chatId] || "", setDraft, typing,
-    openWith, startWith, refresh, ensureChat: addChat, sendAndWait,
+    openWith, openChat, startWith, refresh, ensureChat: addChat, sendAndWait,
   };
   return <MessagesContext.Provider value={value}>{children}</MessagesContext.Provider>;
 }

@@ -143,10 +143,11 @@ export function Earnings() {
   const providerName = (id: string) => marketLoad.state === "ready" ? marketLoad.data.providers.find(item => item.id === id)?.name || "" : "";
   const stats = metrics(bookings.bookings.filter(bookings.isOwn));
   const chatActions = useChatActions(providerName);
-  const later = () => showToast("This opens in a later step of the React dashboard.");
+  // Completed jobs are the provider's own, so these customer actions never show.
+  const customerOnly = () => {};
   const actions: CardActions = {
     decide: bookings.setStatus, cancelUnpaid: bookings.cancelUnpaid, cancelUnpaidAsCustomer: bookings.cancelUnpaidAsCustomer,
-    pay: later, checkPayment: bookings.checkPayment, review: later, suggestTime: later, respondTime: bookings.respondTime, rebook: later, later, ...chatActions,
+    pay: customerOnly, checkPayment: bookings.checkPayment, review: customerOnly, suggestTime: customerOnly, respondTime: bookings.respondTime, rebook: customerOnly, ...chatActions,
   };
 
   const exportJobs = () => {

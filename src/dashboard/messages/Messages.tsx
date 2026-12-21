@@ -42,7 +42,7 @@ export function Messages({ extras: given }: { extras?: ChatExtras }) {
   const active = messages.chats.find(chat => chat.id === messages.activeId) || null;
 
   return (
-    <section className="view active" id="view-messages" data-view="messages">
+    <>
       <div className="view-heading messages-page-heading"><div><p className="eyebrow">Keep it on campus</p><h1>Messages</h1><p>Coordinate with students and service providers.</p></div></div>
       <div className="messages-layout" id="messages-layout" data-chat-open={active ? "true" : undefined}>
         <aside className="conversation-sidebar" aria-label="Conversations">
@@ -74,7 +74,7 @@ export function Messages({ extras: given }: { extras?: ChatExtras }) {
             : <div className="chat-panel-empty"><span className="chat-panel-empty-icon" aria-hidden="true">✉</span><strong>Your campus conversations</strong><p>Choose a chat to pick up where you left off, or message a student to start a new conversation.</p></div>}
         </div>
       </div>
-    </section>
+    </>
   );
 }
 

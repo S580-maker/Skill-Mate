@@ -25,6 +25,9 @@ type BookingsValue = {
   // Notes shown on a card after a payment check, keyed by booking id.
   notices: Record<string, string>;
   isOwn(booking: Booking): boolean;
+  // Opens My bookings at one booking; My bookings scrolls to the focused one.
+  showBooking(id: string): Promise<boolean>;
+  focused: { id: string } | null;
   // Reloads bookings; resolves the fresh list, or null when the reload failed.
   refresh(): Promise<Booking[] | null>;
   setStatus(booking: Booking, status: string): void;
@@ -58,7 +61,7 @@ const statusToasts: Record<string, string> = {
 };
 
 export function BookingsProvider({ children }: { children: ReactNode }) {
-  const { profile, env, setCount } = useDashboard();
+  const { profile, env, setCount, navigate } = useDashboard();
   const { load: marketLoad, refresh: refreshMarketplace } = useMarketplace();
   const { run, showToast } = useActions();
   const client = (env.skillflexSupabase ?? null) as unknown as BookingsClient | null;
@@ -95,6 +98,12 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
   }, [fetchBookings]);
 
   const isOwn = useCallback((booking: Booking) => booking.providerId === profile.id, [profile.id]);
+  const [focused, setFocused] = useState<{ id: string } | null>(null);
+  const showBooking = useCallback((id: string) => run(async () => {
+    if (!(await fetchBookings()).some(booking => booking.id === id)) throw new Error("This booking is no longer available.");
+    navigate("bookings");
+    setFocused({ id });
+  }, "Could not open this booking.", { loadingMessage: "Opening booking…", friendlyFailureMessage: "This booking is no longer available to your account." }), [fetchBookings, navigate, run]);
   const patch = (id: string, change: Partial<Booking>) => setBookings(list => list.map(item => item.id === id ? { ...item, ...change } : item));
   const track = (id: string, on: boolean) => setPendingIds(ids => { const next = new Set(ids); if (on) next.add(id); else next.delete(id); return next; });
   const setNotice = (id: string, notice: string) => setNotices(current => {
@@ -286,7 +295,7 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
     ? withReviews.filter(booking => booking.status === "Completed" && !booking.reviewed && booking.customerId === profile.id) : [];
 
   const value: BookingsValue = {
-    load, bookings: withReviews, pendingIds, notices, isOwn, refresh, setStatus, cancelUnpaid, cancelUnpaidAsCustomer,
+    load, bookings: withReviews, pendingIds, notices, isOwn, showBooking, focused, refresh, setStatus, cancelUnpaid, cancelUnpaidAsCustomer,
     checkPayment, markPaymentFailed, submitReview, pendingReviews, proposeTime, respondTime, addPending, removePending,
   };
   return <BookingsContext.Provider value={value}>{children}</BookingsContext.Provider>;

@@ -28,6 +28,7 @@
     "test:db": "node tests/marketplace-growth-db.cjs",
     "dev:web": "vite",
     "test:components": "vitest run",
+    "test:dashboard": "node tests/react-dashboard-browser-check.cjs",
     "build:legacy-lib": "node scripts/build-legacy-lib.cjs"
   },
   "dependencies": {
