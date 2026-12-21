@@ -124,6 +124,20 @@ test("OTP verification rejects incorrect codes with retry feedback and accepts s
   expect(page.navigations).toEqual(["index.html"]);
 });
 
+test("a verification request that hangs times out and can be tried again", async () => {
+  let attempts = 0;
+  const page = setup({ fetch: async () => {
+    if (++attempts === 2) throw new DOMException("The operation timed out.", "TimeoutError");
+    return reply({ body: { message: "Code sent" } });
+  } });
+  await openOtp(page);
+  page.digits().forEach((input, index) => { input.value = String(index); });
+  await submit(page.$<HTMLFormElement>("#otp-form"));
+  expect(page.requests[1].options.signal).toBeInstanceOf(AbortSignal);
+  expect(page.$("#otp-message").textContent).toBe("That request took too long. Check your connection, then try again.");
+  expect(page.digits().every(input => !input.disabled)).toBe(true);
+});
+
 test("accepted OTP retries session sync without consuming the code again", async () => {
   let syncCalls = 0;
   const page = setup({

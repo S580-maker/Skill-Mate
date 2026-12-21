@@ -4,16 +4,16 @@ import { Poster } from "./Poster";
 
 afterEach(cleanup);
 
-test("tearing a tab changes the headline, one at a time, and pressing it again puts it back", () => {
+test("choosing a note changes the headline, one at a time, and choosing it again resets it", () => {
   render(<Poster />);
   const headline = () => screen.getByRole("heading", { level: 1 }).textContent;
-  const tab = (name: string) => screen.getByRole("button", { name });
+  const note = (name: string) => screen.getByRole("button", { name });
   const start = headline();
-  fireEvent.click(tab("Tutoring"));
+  fireEvent.click(note("Tutoring"));
   expect(headline()).toContain("calculus");
-  fireEvent.click(tab("Events"));
+  fireEvent.click(note("Events"));
   expect(headline()).toContain("DJ");
-  expect(tab("Tutoring").getAttribute("aria-pressed")).toBe("false");
-  fireEvent.click(tab("Events"));
+  expect(note("Tutoring").getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(note("Events"));
   expect(headline()).toBe(start);
 });

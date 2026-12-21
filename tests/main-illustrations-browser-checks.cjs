@@ -27,32 +27,33 @@ module.exports = async ({ call, evaluate, navigate, wait, screenshot, checkWidth
       await navigate(`login.html?mode=${mode}`);
       await checkWidth(`${width}:${mode}`);
       assert.equal(await evaluate('document.body.dataset.authMode'), mode);
-      // The flyer: a torn tab changes the headline, every headline fits, and the form stays put.
+      // The noticeboard: a chosen note changes the headline, every headline fits, and the form stays put.
       const formTop = () => evaluate('document.querySelector("#auth-form").getBoundingClientRect().top + scrollY');
-      const top = await formTop(), headline = await evaluate('document.querySelector(".flyer-sheet h1").textContent');
-      for (let tab = 0; tab < await evaluate('document.querySelectorAll(".flyer-tab").length'); tab++) {
-        await evaluate(`document.querySelectorAll(".flyer-tab")[${tab}].click()`);
-        const flyer = await evaluate(`(()=>{const s=document.querySelector(".flyer-sheet"),t=document.querySelectorAll(".flyer-tab")[${tab}],l=t.firstElementChild;return {torn:document.querySelectorAll('.flyer-tab[aria-pressed="true"]').length,headline:s.querySelector("h1").textContent,fits:s.scrollHeight<=s.clientHeight+1&&s.scrollWidth<=s.clientWidth+1,label:l.offsetHeight<=t.clientHeight};})()`);
-        assert.equal(flyer.torn, 1); assert.notEqual(flyer.headline, headline);
-        assert.ok(flyer.fits && flyer.label, `Flyer text fits at ${width}px: ${JSON.stringify(flyer)}`);
+      const top = await formTop(), headline = await evaluate('document.querySelector(".board-paper h1").textContent');
+      for (let note = 0; note < await evaluate('document.querySelectorAll(".board-note").length'); note++) {
+        if (!await evaluate(`document.querySelectorAll(".board-note")[${note}].offsetWidth`)) continue;
+        await evaluate(`document.querySelectorAll(".board-note")[${note}].click()`);
+        const board = await evaluate(`(()=>{const s=document.querySelector(".board-paper"),t=document.querySelectorAll(".board-note")[${note}],return {chosen:document.querySelectorAll('.board-note[aria-pressed="true"]').length,headline:s.querySelector("h1").textContent,fits:s.scrollHeight<=s.clientHeight+1&&s.scrollWidth<=s.clientWidth+1,label:t.scrollWidth<=t.clientWidth+1&&t.scrollHeight<=t.clientHeight+1};})()`);
+        assert.equal(board.chosen, 1); assert.notEqual(board.headline, headline);
+        assert.ok(board.fits && board.label, `Board text fits at ${width}px: ${JSON.stringify(board)}`);
         assert.equal(await formTop(), top, "A new headline never moves the form");
       }
-      await evaluate('document.querySelector(\'.flyer-tab[aria-pressed="true"]\').click()');
-      assert.equal(await evaluate('document.querySelector(".flyer-sheet h1").textContent'), headline, "Pressing a torn tab puts it back");
+      await evaluate('document.querySelector(\'.board-note[aria-pressed="true"]\').click()');
+      assert.equal(await evaluate('document.querySelector(".board-paper h1").textContent'), headline, "Choosing a note again resets it");
       await evaluate('document.querySelector("#auth-email").focus()');
       assert.equal(await evaluate('document.activeElement.id'), "auth-email");
       await evaluate('scrollTo(0,0)'); await wait(650); await screenshot(`main-${mode}-${width}`);
       await evaluate('document.querySelector("#'+(mode === "signup" ? "signin" : "signup")+'-tab").click()');
       assert.equal(await evaluate('document.body.dataset.authMode'), mode === "signup" ? "signin" : "signup");
     }
-    console.log(`PASS main dashboard illustration, login and signup flyer: ${width}px`);
+    console.log(`PASS main dashboard illustration, login and signup noticeboard: ${width}px`);
   }
   await call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-  const flutter = 'Math.max(...document.querySelector(".flyer-tab").getAnimations().map(a=>a.effect.getTiming().duration), 0)';
+  const pinning = 'Math.max(...document.querySelector(".board-note").getAnimations().map(a=>a.effect.getTiming().duration), 0)';
   await navigate("login.html");
-  assert.ok(await evaluate(flutter) < 1);
+  assert.ok(await evaluate(pinning) < 1);
   await call("Emulation.setEmulatedMedia", { features: [] });
   await navigate("login.html");
-  assert.ok(await evaluate(flutter) > 100);
+  assert.ok(await evaluate(pinning) > 100);
   console.log("PASS main-page motion and reduced-motion behavior");
 };

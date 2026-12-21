@@ -1,31 +1,35 @@
 /* Sign-in page only; recovery, onboarding and policy pages keep their layouts.
-   Left: a navy wall with a marigold flyer and tear-off tabs. Right: the form. */
+   Left: the landing page's navy noticeboard, with a pinned paper and one note
+   per skill. Right: the form. */
 @font-face {
-  font-family: "Big Shoulders Display";
-  src: url("/assets/fonts/big-shoulders-display-latin-variable.woff2") format("woff2");
-  font-weight: 100 900;
+  font-family: "Space Grotesk";
+  src: url("/assets/fonts/space-grotesk-latin-variable.woff2") format("woff2");
+  font-weight: 300 700;
   font-display: swap;
 }
-.auth-access { --flyer-paper: #f5b72e; --flyer-ink: #102d72; --wall: #102d72; background: var(--surface); }
-:root[data-theme="dark"] .auth-access { --flyer-paper: #e9aa22; --auth-action: #9db8f0; --auth-action-hover: #b8ccf6; }
+.auth-access { --page: #eef1f7; --frame: #d9dfea; --felt: #0b1f52; --note-ink: #0b1f52; --sky: #d5e3fc; --mint: #cdeedd; background: var(--page); }
+:root[data-theme="dark"] .auth-access { --page: var(--bg); --frame: #24365f; --auth-action: #9db8f0; --auth-action-hover: #b8ccf6; }
 .auth-access [hidden] { display: none !important; }
-.auth-access .auth-layout { display: grid; min-height: 100svh; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: var(--surface); }
+.auth-access .auth-layout { display: grid; min-height: 100svh; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: var(--page); }
 
-/* The wall and its flyer */
-.auth-wall { position: sticky; top: 0; display: flex; height: 100svh; min-height: 560px; flex-direction: column; align-self: start; gap: clamp(20px, 3.5vh, 36px); padding: clamp(24px, 4vh, 40px) clamp(28px, 4vw, 64px) clamp(28px, 5vh, 56px); background: var(--wall); }
-.auth-wall .auth-brand, .auth-wall .brand-name { color: #f7f4ec; }
-.flyer { display: flex; min-height: 0; flex: 1; flex-direction: column; color: var(--flyer-ink); transform: rotate(-1.2deg); }
-.flyer-sheet { display: flex; min-height: 0; flex: 1; flex-direction: column; justify-content: space-between; gap: 20px; padding: clamp(24px, 3vw, 44px) clamp(24px, 3vw, 44px) clamp(20px, 3vh, 32px); background: var(--flyer-paper); }
-.auth-access .flyer-sheet h1 { margin: 0; color: inherit; font-family: "Big Shoulders Display", "Arial Narrow", sans-serif; font-size: clamp(44px, min(8.2vw, 11.6vh), 148px); font-weight: 850; line-height: .9; letter-spacing: -.012em; text-wrap: balance; }
-.flyer-sheet p { max-width: 34ch; margin: 0; font-size: clamp(16px, 1.35vw, 20px); font-weight: 500; line-height: 1.45; }
-.flyer-tabs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); height: clamp(116px, 18vh, 158px); }
-.flyer-tab { position: relative; display: grid; min-width: 0; padding: 0; place-items: center; border: 0; border-top: 2px dashed var(--flyer-ink); border-radius: 0; color: inherit; background: var(--flyer-paper); box-shadow: inset 1px 0 var(--wall), inset -1px 0 var(--wall); font: inherit; font-size: clamp(13px, 1.1vw, 16px); font-weight: 600; cursor: pointer; transform-origin: 50% 0; transition: transform 260ms cubic-bezier(.3, 1.4, .5, 1); }
-.flyer-tab > span { writing-mode: vertical-rl; white-space: nowrap; }
-.flyer-tab:hover { transform: rotate(2.5deg); }
-/* Torn: it hangs lower with a ragged top edge. */
-.flyer-tab[aria-pressed="true"] { z-index: 1; border-top-color: transparent; clip-path: polygon(0 5%, 14% 0, 27% 6%, 41% 1%, 56% 7%, 70% 2%, 84% 6%, 100% 1%, 100% 100%, 0 100%); transform: translateY(14px) rotate(6deg); }
-.flyer-tab[aria-pressed="true"]:focus-visible { clip-path: none; }
-.auth-access .flyer-tab:focus-visible { z-index: 2; outline: 3px solid #f7f4ec; outline-offset: 2px; }
+/* The noticeboard */
+.auth-board { position: sticky; top: 0; display: flex; height: 100svh; min-height: 580px; flex-direction: column; align-self: start; gap: 20px; padding: 28px 0 28px 28px; }
+.auth-board .auth-brand { align-self: flex-start; }
+.auth-access .auth-board .brand-name { color: var(--main); font-family: "Space Grotesk", sans-serif; }
+.board-felt { display: flex; min-height: 0; flex: 1; flex-direction: column; justify-content: center; gap: clamp(24px, 4.5vh, 48px); padding: clamp(24px, 4vh, 44px) clamp(24px, 3vw, 48px); border: 10px solid var(--frame); border-radius: 22px; background: radial-gradient(#ffffff14 1px, transparent 1.5px) 0 0 / 18px 18px, var(--felt); box-shadow: inset 0 10px 30px #00000040; }
+.board-paper { position: relative; display: flex; min-height: clamp(240px, 44vh, 420px); flex-direction: column; justify-content: center; gap: clamp(14px, 2.4vh, 24px); padding: clamp(28px, 4vh, 48px) clamp(24px, 3vw, 48px); color: var(--note-ink); background: #fff; box-shadow: 0 24px 40px -18px #000000aa; transform: rotate(-1.5deg); }
+.board-paper::before, .board-note::before { position: absolute; top: -7px; left: calc(50% - 8px); width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff9a96, #e5484d 55%, #a8262b); box-shadow: 0 3px 4px #0b1f5240; content: ""; }
+.auth-access .board-paper h1 { margin: 0; color: #102d72; font-family: "Space Grotesk", sans-serif; font-size: clamp(32px, min(4.1vw, 7vh), 66px); font-weight: 700; line-height: 1.02; letter-spacing: -.045em; text-wrap: balance; }
+.board-paper p { max-width: 36ch; margin: 0; color: #46536e; font-size: clamp(16px, 1.3vw, 19px); line-height: 1.5; }
+.board-notes { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px 14px; }
+.board-note { position: relative; min-height: 58px; padding: 16px 16px 10px; border: 0; border-radius: 0; color: var(--note-ink); background: var(--sky); box-shadow: 0 14px 20px -14px #000000aa; font: 600 15px/1.2 "Space Grotesk", sans-serif; cursor: pointer; transform: rotate(-3deg); transition: transform 240ms cubic-bezier(.2, .8, .2, 1), background-color 160ms; }
+.board-note::before { top: -5px; left: calc(50% - 5px); width: 10px; height: 10px; }
+.board-note:nth-child(even) { background: var(--mint); transform: rotate(2.5deg); }
+.board-note:nth-child(3n) { transform: rotate(-1deg); }
+.board-note:hover { transform: translateY(-4px); }
+/* The chosen note is straightened and matches the paper it changed. */
+.board-note[aria-pressed="true"] { background: #fff; transform: translateY(-8px) scale(1.06); }
+.auth-access .board-note:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
 /* The form */
 .auth-access .auth-panel { display: flex; min-width: 0; min-height: 100svh; flex-direction: column; align-items: center; padding: clamp(20px, 4vh, 36px) clamp(24px, 5vw, 80px) 32px; background: transparent; }
@@ -39,7 +43,7 @@
 .auth-access .auth-tabs::before { display: none; }
 .auth-access .auth-tabs .auth-tab { min-height: 48px; flex: 0 0 auto; padding: 0 0 8px; border: 0; border-bottom: 5px solid transparent; border-radius: 0; color: var(--muted); background: none; font-size: clamp(23px, 6.4vw, 31px); font-weight: 700; letter-spacing: -.025em; line-height: 1.2; }
 .auth-access .auth-tabs .auth-tab:hover { color: var(--main); }
-.auth-access .auth-tabs .auth-tab.active { border-bottom-color: var(--flyer-paper); color: var(--dark); background: none; box-shadow: none; }
+.auth-access .auth-tabs .auth-tab.active { border-bottom-color: var(--main); color: var(--dark); background: none; box-shadow: none; }
 .auth-access .auth-intro { margin: 18px 0 28px; color: var(--muted); font-size: 15px; line-height: 1.6; }
 .auth-access #auth-form { grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .auth-access #auth-form > label { min-width: 0; align-content: start; align-self: start; gap: 8px; color: var(--dark); font-size: 14px; font-weight: 600; }
@@ -63,7 +67,7 @@
 
 /* The email code */
 .auth-access .auth-otp { width: 100%; animation: auth-otp-appear 300ms ease-out both; }
-.auth-access .auth-otp-mark { display: grid; width: 56px; height: 56px; margin: 0 0 20px; place-items: center; border-radius: 50%; color: #102d72; background: var(--flyer-paper); }
+.auth-access .auth-otp-mark { display: grid; width: 56px; height: 56px; margin: 0 0 20px; place-items: center; border-radius: 50%; color: #102d72; background: var(--sky); }
 .auth-access .auth-otp-mark svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .auth-access .auth-otp-check { display: none; }
 .auth-access .auth-otp.is-success .auth-otp-mark { color: #16834a; background: #e9f8ee; }
@@ -110,13 +114,15 @@
 }
 @media (max-width: 760px) {
   .auth-access .auth-layout { display: block; }
-  .auth-wall { position: relative; height: auto; min-height: 0; gap: 14px; padding: 16px 16px 26px; }
-  .flyer { flex: none; }
-  .flyer-sheet { min-height: calc(32px + 3 * .92 * clamp(34px, 10.4vw, 60px)); /* room for three lines, so a new headline never moves the form */ justify-content: center; padding: 16px 18px; }
-  .auth-access .flyer-sheet h1 { font-size: clamp(34px, 10.4vw, 60px); line-height: .92; }
-  .flyer-sheet p { display: none; }
-  .flyer-tabs { height: 112px; }
-  .flyer-tab { font-size: 13px; }
+  .auth-board { position: relative; height: auto; min-height: 0; gap: 12px; padding: 16px 16px 0; }
+  .board-felt { gap: 22px; padding: 22px 16px 18px; border-width: 8px; }
+  /* Room for three lines, so a new headline never moves the form. */
+  .board-paper { min-height: calc(32px + 3.06 * clamp(23px, 7.4vw, 44px)); padding: 16px 18px; }
+  .auth-access .board-paper h1 { font-size: clamp(23px, 7.4vw, 44px); }
+  .board-paper p { display: none; }
+  .board-notes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .board-note { min-height: 52px; padding: 12px 4px 6px; font-size: 13px; }
+  .board-note:nth-child(n + 5) { display: none; }
   .auth-access .auth-panel { min-height: 0; padding: 20px 20px max(28px, env(safe-area-inset-bottom)); }
   .auth-access .auth-card { width: min(100%, 480px); margin: 0; padding: 0; }
   .auth-access-top { order: 2; justify-content: flex-start; margin-top: 4px; }
@@ -124,12 +130,12 @@
   .auth-access .auth-intro { margin: 14px 0 20px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* One flutter on load shows that the tabs move. */
-  .flyer-tab { animation: flyer-flutter 900ms ease-out 350ms backwards; }
-  .flyer-tab:nth-child(2n) { animation-delay: 430ms; }
-  .flyer-tab:nth-child(3n) { animation-delay: 510ms; }
+  /* The notes are pinned up once, on load. */
+  .board-note { animation: note-pin 480ms cubic-bezier(.2, .8, .2, 1) 200ms backwards; }
+  .board-note:nth-child(2n) { animation-delay: 280ms; }
+  .board-note:nth-child(3n) { animation-delay: 360ms; }
 }
-@keyframes flyer-flutter { 25% { transform: rotate(5deg); } 55% { transform: rotate(-3deg); } 80% { transform: rotate(1.5deg); } }
+@keyframes note-pin { from { opacity: 0; transform: translateY(-14px) rotate(6deg); } }
 @media (prefers-reduced-motion: reduce) {
   .auth-access *, .auth-access *::before { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
