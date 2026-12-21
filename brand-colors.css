@@ -87,15 +87,11 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 .tab-row .tab-button.active { color:var(--accent-gold); border-bottom-color:var(--accent-gold); }
 .view-heading h1::after { background:var(--accent-gold); }
 .hero .status-dot { background:var(--accent-gold); }
-.auth-access .showcase-copy h1 em { color:#E9DDBA; }
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { border-color:var(--control-border); }
 .onboarding-card input:not([type="checkbox"]),.onboarding-card textarea { border-color:var(--control-border); background:var(--bg); }
 :root[data-theme="dark"] input::placeholder, :root[data-theme="dark"] textarea::placeholder { color:#B5C1D5; opacity:1; }
 :root[data-theme="dark"] .auth-access .auth-message:not(.success) { color:#FCA5A5; }
 .auth-access { --auth-action:#102D72; --auth-action-hover:#0C235A; }
-.auth-access .auth-showcase { background:#102D72; }
-.auth-access .auth-showcase,.auth-access .showcase-copy h1 { color:#F7F4EC; }
-.auth-access .showcase-copy h1 em { color:#E9DDBA; }
 .discover-intro { background:#102D72; border-color:#102D72; }
 .offer-skill-card { background:#102D72; }
 .aurora-blob--blue { background:radial-gradient(circle at 40% 40%,#102D7233,#102D7200 68%); }

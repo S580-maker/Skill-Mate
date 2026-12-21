@@ -12,10 +12,6 @@ skillflex-illustration > img { display:block; width:100%; height:auto; }
 .hero-product-preview > summary { min-height:44px; display:list-item; padding:12px 6px; color:#102d72; font-size:12px; cursor:pointer; text-align:center; }
 .hero-product-preview .floating-note { position:static; transform:none; margin:16px auto 0; width:fit-content; }
 .hero-product-preview[open] .product-window { margin-top:12px; }
-.auth-access .showcase-copy:has(.auth-welcome-illustration) { padding:28px 0 20px; }
-.auth-welcome-illustration { --illustration-width:250px; margin:20px auto 8px; }
-.auth-skills-preview > summary { min-height:44px; padding:12px 0; color:#e9ddba; font-size:12px; cursor:pointer; }
-.auth-skills-preview .campus-scene { padding-top:16px; }
 .discover-welcome { display:grid; grid-template-columns:minmax(0,1fr) 210px; column-gap:28px; align-items:center; }
 .discover-welcome > h1 { grid-column:1; grid-row:1; }
 .discover-welcome > p:not(.eyebrow) { grid-column:1; grid-row:2; }
@@ -30,10 +26,6 @@ skillflex-illustration > img { display:block; width:100%; height:auto; }
   .hero-illustration { --illustration-width:260px; }
 }
 @media(max-width:760px) {
-  .auth-access .showcase-copy:has(.auth-welcome-illustration) { display:grid; grid-template-columns:minmax(0,1fr) 110px; align-items:center; gap:12px; padding-top:16px; }
-  .auth-access .showcase-copy:has(.auth-welcome-illustration) h1 { font-size:clamp(24px,5vw,34px); letter-spacing:-1px; }
-  .auth-welcome-illustration { --illustration-width:110px; margin:0; }
-  .auth-skills-preview { display:none; }
 }
 @media(max-width:600px) {
   .hero:has(.hero-storyset) { padding-top:24px; row-gap:20px; }

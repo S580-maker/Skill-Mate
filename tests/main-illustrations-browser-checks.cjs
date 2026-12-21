@@ -25,25 +25,34 @@ module.exports = async ({ call, evaluate, navigate, wait, screenshot, checkWidth
     assert.ok(await evaluate('document.querySelectorAll("#marketplace-grid .provider-card").length') > 0, "Search still works");
     for (const mode of ["signin", "signup"]) {
       await navigate(`login.html?mode=${mode}`);
-      await ready(".auth-welcome-illustration");
-      await visible(".auth-welcome-illustration");
       await checkWidth(`${width}:${mode}`);
       assert.equal(await evaluate('document.body.dataset.authMode'), mode);
-      const overlap = await evaluate(`(()=>{const a=document.querySelector('.auth-welcome-illustration').getBoundingClientRect(),b=document.querySelector('#auth-form').getBoundingClientRect();return a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;})()`);
-      assert.equal(overlap, false, "Art never overlaps the form");
+      // The flyer: a torn tab changes the headline, every headline fits, and the form stays put.
+      const formTop = () => evaluate('document.querySelector("#auth-form").getBoundingClientRect().top + scrollY');
+      const top = await formTop(), headline = await evaluate('document.querySelector(".flyer-sheet h1").textContent');
+      for (let tab = 0; tab < await evaluate('document.querySelectorAll(".flyer-tab").length'); tab++) {
+        await evaluate(`document.querySelectorAll(".flyer-tab")[${tab}].click()`);
+        const flyer = await evaluate(`(()=>{const s=document.querySelector(".flyer-sheet"),t=document.querySelectorAll(".flyer-tab")[${tab}],l=t.firstElementChild;return {torn:document.querySelectorAll('.flyer-tab[aria-pressed="true"]').length,headline:s.querySelector("h1").textContent,fits:s.scrollHeight<=s.clientHeight+1&&s.scrollWidth<=s.clientWidth+1,label:l.offsetHeight<=t.clientHeight};})()`);
+        assert.equal(flyer.torn, 1); assert.notEqual(flyer.headline, headline);
+        assert.ok(flyer.fits && flyer.label, `Flyer text fits at ${width}px: ${JSON.stringify(flyer)}`);
+        assert.equal(await formTop(), top, "A new headline never moves the form");
+      }
+      await evaluate('document.querySelector(\'.flyer-tab[aria-pressed="true"]\').click()');
+      assert.equal(await evaluate('document.querySelector(".flyer-sheet h1").textContent'), headline, "Pressing a torn tab puts it back");
       await evaluate('document.querySelector("#auth-email").focus()');
       assert.equal(await evaluate('document.activeElement.id'), "auth-email");
       await evaluate('scrollTo(0,0)'); await wait(650); await screenshot(`main-${mode}-${width}`);
       await evaluate('document.querySelector("#'+(mode === "signup" ? "signin" : "signup")+'-tab").click()');
       assert.equal(await evaluate('document.body.dataset.authMode'), mode === "signup" ? "signin" : "signup");
     }
-    console.log(`PASS main dashboard, login and signup illustrations: ${width}px`);
+    console.log(`PASS main dashboard illustration, login and signup flyer: ${width}px`);
   }
   await call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-  await navigate("login.html"); await ready(".auth-welcome-illustration");
-  assert.equal(await evaluate('document.querySelector(".auth-welcome-illustration").shadowRoot.querySelector(".art").getAnimations({subtree:true}).length'), 0);
+  const flutter = 'Math.max(...document.querySelector(".flyer-tab").getAnimations().map(a=>a.effect.getTiming().duration), 0)';
+  await navigate("login.html");
+  assert.ok(await evaluate(flutter) < 1);
   await call("Emulation.setEmulatedMedia", { features: [] });
-  await navigate("login.html"); await ready(".auth-welcome-illustration");
-  assert.ok(await evaluate('document.querySelector(".auth-welcome-illustration").shadowRoot.querySelector(".art").getAnimations({subtree:true}).length') > 0);
+  await navigate("login.html");
+  assert.ok(await evaluate(flutter) > 100);
   console.log("PASS main-page motion and reduced-motion behavior");
 };
