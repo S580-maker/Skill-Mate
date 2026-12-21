@@ -8,7 +8,7 @@ import { useDashboard } from "../Dashboard";
 import { useMarketplace } from "../marketplace/state";
 import {
   chatStore, linkReplies, loadConversations, loadMessagePages, loadPage, isMissingMessageMetadata, LEGACY_MESSAGE_COLUMNS,
-  MESSAGE_COLUMNS, newMessageId, retainLocal, toMessage, type Channel, type Chat, type Message, type MessagesClient,
+  MESSAGE_COLUMNS, hasGap, mergeMessages, newMessageId, toMessage, type Channel, type Chat, type Message, type MessagesClient,
 } from "./data";
 
 type Load = { state: "loading" } | { state: "failed" } | { state: "ready" };
@@ -50,6 +50,8 @@ export function useMessages(): MessagesValue {
   return value;
 }
 
+const NO_PRESENCE: Presence = {};
+
 export function MessagesProvider({ children }: { children: ReactNode }) {
   const { profile, env, page, navigate, setCount } = useDashboard();
   const { showToast, run } = useActions();
@@ -66,6 +68,8 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
   const schema = useRef<{ batch: boolean; metadata: boolean | null }>({ batch: true, metadata: null });
   const chatsRef = useRef(chats);
   chatsRef.current = chats;
+  const hiddenRef = useRef(hidden);
+  const draftsRef = useRef(drafts);
   const sending = useRef(new Set<string>());
   const busyChats = useRef(new Set<string>());
   const channel = useRef<{ id: string; channel: Channel } | null>(null);
@@ -86,37 +90,57 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
     showToast("Messages are available; apply the messaging migration to enable replies and delivery receipts.");
   }, [showToast]);
 
-  // Puts saved, unsent messages back into their chats; drops those the server has.
-  const withOutbox = useCallback((chatId: string, messages: Message[]) => {
-    const serverIds = new Set(messages.map(message => message.id));
-    const pending = outbox().filter(item => item.conversationId === chatId);
-    if (pending.some(item => serverIds.has(item.id))) saveOutbox(items => items.filter(item => !serverIds.has(item.id)));
-    return linkReplies([...messages, ...pending.filter(item => !serverIds.has(item.id))]);
+  // Drops saved messages that the server has. Pass only messages it returned:
+  // an unsent message on screen must stay in the outbox.
+  const dropDelivered = useCallback((received: Message[]) => {
+    const ids = new Set(received.map(message => message.id));
+    if (outbox().some(item => ids.has(item.id))) saveOutbox(items => items.filter(item => !ids.has(item.id)));
   }, [outbox, saveOutbox]);
+  // Puts saved, unsent messages back into their chats.
+  const withOutbox = useCallback((chatId: string, messages: Message[]) => {
+    const shown = new Set(messages.map(message => message.id));
+    return linkReplies([...messages, ...outbox().filter(item => item.conversationId === chatId && !shown.has(item.id))]);
+  }, [outbox]);
 
   const fetchAll = useCallback(async () => {
     if (!client) throw new Error("Messages are unavailable.");
+    const before = new Set(chatsRef.current.map(chat => chat.id));
     const conversations = await loadConversations(client);
     const { pages, older: more } = await loadMessagePages(client, conversations, profile.id, schema.current);
     warnMetadata();
     setOlder(more);
-    setChats(current => conversations.map(conversation => ({
-      id: conversation.id, otherId: conversation.otherId, name: conversation.name,
-      messages: withOutbox(conversation.id, retainLocal(current.find(chat => chat.id === conversation.id)?.messages || [], pages.get(conversation.id) || [], profile.id)),
-    })));
+    dropDelivered([...pages.values()].flat());
+    const listed = new Set(conversations.map(conversation => conversation.id));
+    setChats(current => [
+      // A chat opened while this list was loading is not in it yet.
+      ...current.filter(chat => !listed.has(chat.id) && !before.has(chat.id)),
+      ...conversations.map(conversation => ({
+        id: conversation.id, otherId: conversation.otherId, name: conversation.name,
+        messages: withOutbox(conversation.id, mergeMessages(current.find(chat => chat.id === conversation.id)?.messages || [], pages.get(conversation.id) || [])),
+      })),
+    ]);
+    setLoad(current => current.state === "ready" ? current : { state: "ready" });
     return conversations;
-  }, [client, profile.id, warnMetadata, withOutbox]);
+  }, [client, dropDelivered, profile.id, warnMetadata, withOutbox]);
 
   useEffect(() => {
     let current = true;
-    fetchAll().then(() => { if (current) setLoad({ state: "ready" }); }, error => {
+    fetchAll().catch(error => {
       console.error("Skill Flex conversations failed to load.", error);
       if (current) setLoad({ state: "failed" });
     });
     return () => { current = false; };
   }, [fetchAll]);
 
-  const refresh = useCallback(async () => { await fetchAll(); }, [fetchAll]);
+  // Also the Retry after a failed first load, which shows loading again. Chats
+  // already on screen stay when a refresh fails.
+  const refresh = useCallback(async () => {
+    setLoad(current => current.state === "failed" ? { state: "loading" } : current);
+    try { await fetchAll(); } catch (error) {
+      console.error("Skill Flex conversations could not be refreshed.", error);
+      setLoad(current => current.state === "ready" ? current : { state: "failed" });
+    }
+  }, [fetchAll]);
 
   const patchChat = useCallback((chatId: string, change: (messages: Message[]) => Message[]) => {
     setChats(list => list.map(chat => chat.id === chatId ? { ...chat, messages: linkReplies(change(chat.messages)) } : chat));
@@ -130,9 +154,11 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
     try {
       const page = await loadPage(client, chatId, profile.id, chat.name, schema.current);
       warnMetadata();
-      patchChat(chatId, messages => withOutbox(chatId, retainLocal(messages, page, profile.id)));
+      dropDelivered(page);
+      if (hasGap(chatsRef.current.find(item => item.id === chatId)?.messages || [], page)) setOlder(map => new Map(map).set(chatId, true));
+      patchChat(chatId, messages => withOutbox(chatId, mergeMessages(messages, page)));
     } finally { busyChats.current.delete(chatId); }
-  }, [client, fetchAll, patchChat, profile.id, warnMetadata, withOutbox]);
+  }, [client, dropDelivered, fetchAll, patchChat, profile.id, warnMetadata, withOutbox]);
 
   const markDelivered = useCallback(async (chatId: string) => {
     if (!client || schema.current.metadata === false) return;
@@ -338,26 +364,24 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
   }, [broadcastTyping]);
 
   const setDraft = useCallback((chatId: string, text: string) => {
-    setDrafts(current => {
-      const next = { ...current };
-      if (text) next[chatId] = text; else delete next[chatId];
-      try { store.saveDrafts(next); } catch (error) {
-        console.error("Could not save the chat draft.", error);
-        showToast("This draft could not be saved on this device.");
-      }
-      return next;
-    });
+    const next = { ...draftsRef.current };
+    if (text) next[chatId] = text; else delete next[chatId];
+    draftsRef.current = next;
+    setDrafts(next);
+    try { store.saveDrafts(next); } catch (error) {
+      console.error("Could not save the chat draft.", error);
+      showToast("This draft could not be saved on this device.");
+    }
   }, [showToast, store]);
 
   const hide = useCallback((messageId: string) => {
-    setHidden(current => {
-      const next = new Set(current).add(messageId);
-      try { store.saveHidden(next); showToast("Message hidden on this device."); } catch (error) {
-        console.error("Could not save locally hidden Skill Flex messages.", error);
-        showToast("This message could not be hidden on this device.");
-      }
-      return next;
-    });
+    const next = new Set(hiddenRef.current).add(messageId);
+    hiddenRef.current = next;
+    setHidden(next);
+    try { store.saveHidden(next); showToast("Message hidden on this device."); } catch (error) {
+      console.error("Could not save locally hidden Skill Flex messages.", error);
+      showToast("This message could not be hidden on this device.");
+    }
   }, [showToast, store]);
 
   const loadOlder = useCallback(async (chatId: string) => {
@@ -419,15 +443,17 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
 
   const unread = useCallback((chat: Chat) => chat.messages.filter(message => message.senderId && message.senderId !== profile.id
     && !message.readAt && !hidden.has(message.id)).length, [hidden, profile.id]);
-  const visibleChats = chats.filter(chat => !blocked.includes(chat.otherId));
+  const visibleChats = useMemo(() => chats.filter(chat => !blocked.includes(chat.otherId)), [blocked, chats]);
   const totalUnread = visibleChats.reduce((total, chat) => total + unread(chat), 0);
   useEffect(() => { setCount("messages", totalUnread); }, [setCount, totalUnread]);
   useEffect(() => { if (activeId && !visibleChats.some(chat => chat.id === activeId)) setActiveId(null); }, [activeId, visibleChats]);
 
-  const value: MessagesValue = {
-    load, chats: visibleChats, activeId, setActive: setActiveId, presence: (activeId && presence[activeId]) || {}, hidden, hide, unread,
+  const activePresence = (activeId && presence[activeId]) || NO_PRESENCE;
+  const value = useMemo<MessagesValue>(() => ({
+    load, chats: visibleChats, activeId, setActive: setActiveId, presence: activePresence, hidden, hide, unread,
     hasOlder: chatId => Boolean(older.get(chatId)), loadOlder, send, retry, draft: chatId => drafts[chatId] || "", setDraft, typing,
     openWith, openChat, startWith, refresh, ensureChat: addChat, sendAndWait,
-  };
+  }), [load, visibleChats, activeId, activePresence, hidden, hide, unread, older, loadOlder, send, retry, drafts, setDraft, typing,
+    openWith, openChat, startWith, refresh, addChat, sendAndWait]);
   return <MessagesContext.Provider value={value}>{children}</MessagesContext.Provider>;
 }

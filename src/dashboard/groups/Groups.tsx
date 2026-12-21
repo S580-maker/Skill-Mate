@@ -1,7 +1,7 @@
 // "Book with friends": open group bookings for a provider, joining and leaving,
 // and starting a group. Ported from renderGroups, the #group-grid click handler
 // and the #group-form handler in user.js.
-import { createContext, useCallback, useContext, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Modal } from "../account/Modal";
 import { useActions } from "../actions";
 import { formatDate } from "../bookings/BookingCard";
@@ -65,6 +65,8 @@ export function GroupsProvider({ children }: { children: ReactNode }) {
   }, [client, profile.id]);
   const openGroups = useCallback((id: string) => { setProviderId(id); setLoad({ state: "loading" }); void refresh(); }, [refresh]);
 
+  const value = useMemo(() => ({ openGroups }), [openGroups]);
+
   const providers = market.state === "ready" ? market.data.providers : [];
   const provider = providers.find(item => item.id === providerId);
   const visible = groups.filter(group => group.providerId === providerId && !blocked.includes(group.providerId) && group.date >= localDateInputValue());
@@ -87,7 +89,7 @@ export function GroupsProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <GroupsContext.Provider value={{ openGroups }}>
+    <GroupsContext.Provider value={value}>
       {children}
       <Modal id="groups-modal" open={Boolean(providerId)} onClose={() => setProviderId("")} labelledBy="groups-title">
         <p className="eyebrow">BETTER TOGETHER</p><h2 id="groups-title">Book with friends</h2><p className="modal-description">Join a group for this provider or suggest a group of your own. Confirm the price together before booking.</p>

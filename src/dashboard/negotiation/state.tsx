@@ -2,7 +2,7 @@
 // start of a price discussion from a service. Ported from
 // refreshPriceNegotiations, mapPriceNegotiationRows, submitPriceOfferDecision,
 // openServiceDiscussion and the #price-offer-form handler in user.js.
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useActions, type ActionError } from "../actions";
 import { useDashboard } from "../Dashboard";
 import type { MarketplaceClient } from "../marketplace/data";
@@ -241,6 +241,7 @@ export function NegotiationProvider({ children }: { children: ReactNode }) {
     });
   }, [client, closeProfile, ensureReady, loadOne, marketLoad, messages, navigate, run, showToast]);
 
-  const value: NegotiationValue = { available, negotiations, opening, offerForm, openOfferForm, closeOfferForm, submitOffer, decide, discuss };
+  const value = useMemo<NegotiationValue>(() => ({ available, negotiations, opening, offerForm, openOfferForm, closeOfferForm, submitOffer, decide, discuss }),
+    [available, negotiations, opening, offerForm, openOfferForm, closeOfferForm, submitOffer, decide, discuss]);
   return <NegotiationContext.Provider value={value}>{children}</NegotiationContext.Provider>;
 }

@@ -13,11 +13,11 @@ import { FeaturedRequestCard } from "../requests/Requests";
 import { useRequests } from "../requests/state";
 import { saveDiscovery } from "./discovery";
 import { CategoryModal, CategoryStrip, GridState, ProviderCard, SearchSuggestions } from "./parts";
-import { emptyFilters, useMarketplace } from "./state";
+import { emptyFilters, useDiscovery, useMarketplace } from "./state";
 
 export function Discover() {
   const { profile, navigate, page } = useDashboard();
-  const market = useMarketplace();
+  const market = { ...useMarketplace(), ...useDiscovery() };
   const { load, query, setQuery, category, newestFirst, setNewestFirst, filters, setFilters, restored } = market;
   const client = market.client as unknown as EditorClient | null;
   const { requests, post } = useRequests();

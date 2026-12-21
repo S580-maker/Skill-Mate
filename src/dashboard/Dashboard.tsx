@@ -3,7 +3,7 @@
 // startup loading screen and bootstrapStudentApp). Features move into the
 // sections one at a time; until all of them have, this runs only from the
 // dev entry (dev/dashboard.html) and index.html stays on user.js.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, createContext, useContext, type ComponentType } from "react";
+import { useCallback, useEffect, useMemo, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, createContext, useContext, type ComponentType } from "react";
 import { ActionsProvider, remainingText, useActions } from "./actions";
 import { BellIcon, MenuIcon, mobileIcons, sideIcons } from "./icons";
 import { mobileTab, pageTitles, toPage, type Page } from "./pages";
@@ -315,6 +315,7 @@ function Shell({ profile: loadedProfile, env, sections, wrapper: Wrapper = Passt
     closeSidebar(Boolean(sidebar.current?.classList.contains("open") && sidebar.current.contains(document.activeElement)));
   });
   const mobileNavHidden = useMobileNavVisibility(sidebarOpen);
+  const context = useMemo<DashboardContextValue>(() => ({ profile, env, page, navigate, setCount, updateProfile, setVerification, setBell }), [profile, env, page, navigate, setCount, updateProfile]);
   useBodyClass("sidebar-open", sidebarOpen);
 
   useEffect(() => {
@@ -410,7 +411,7 @@ function Shell({ profile: loadedProfile, env, sections, wrapper: Wrapper = Passt
         </header>
         <button className="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Close navigation" hidden={!sidebarOpen} onClick={() => closeSidebar(true)}></button>
         <main id="main-content" tabIndex={-1} className="main-content">
-          <DashboardContext.Provider value={{ profile, env, page, navigate, setCount, updateProfile, setVerification, setBell }}>
+          <DashboardContext.Provider value={context}>
             <div className="page-content">
               <Wrapper>
                 {(Object.keys(pageTitles) as Page[]).map(view => (

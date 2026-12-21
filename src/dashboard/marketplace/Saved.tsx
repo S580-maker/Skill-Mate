@@ -2,11 +2,12 @@
 import type { MouseEvent } from "react";
 import { useDashboard } from "../Dashboard";
 import { GridState, ProviderCard } from "./parts";
-import { useMarketplace } from "./state";
+import { useDiscovery, useMarketplace } from "./state";
 
 export function Saved() {
   const { navigate } = useDashboard();
-  const { load, savedList } = useMarketplace();
+  const { load } = useMarketplace();
+  const { savedList } = useDiscovery();
   const explore = (event: MouseEvent) => { event.preventDefault(); navigate("home", { focusHeading: true }); };
   const providers = savedList();
   return (

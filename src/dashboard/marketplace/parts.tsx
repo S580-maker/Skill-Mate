@@ -12,7 +12,7 @@ import { useBookingRequest } from "../bookings/BookingRequest";
 import { useMessages } from "../messages/state";
 import type { MarketplaceClient } from "./data";
 import type { Entry } from "./state";
-import { useMarketplace } from "./state";
+import { useDiscovery, useMarketplace } from "./state";
 
 export function currency(amount: number | string): string {
   return `GH₵ ${Number(amount).toLocaleString("en-GH")}`;
@@ -97,7 +97,7 @@ export function ProviderCard({ provider }: { provider: Entry }) {
 }
 
 function CategoryChip({ category }: { category: string }) {
-  const { category: current, setCategory } = useMarketplace();
+  const { category: current, setCategory } = useDiscovery();
   return (
     <button className={`category-chip ${category === current ? "selected" : ""}`} data-category={category} type="button" aria-pressed={category === current}
       onClick={event => {
@@ -116,7 +116,7 @@ function CategoryChip({ category }: { category: string }) {
 }
 
 export function CategoryStrip({ dialog }: { dialog: React.RefObject<HTMLDialogElement | null> }) {
-  const { category } = useMarketplace();
+  const { category } = useDiscovery();
   const popular = popularCategories.includes(category);
   return (
     <>
@@ -145,7 +145,7 @@ const popularSearches = ["Laptop help", "Braids", "Tutoring", "Design", "Lunch"]
 export function SearchSuggestions({ open, onPick, onEscape, container }: {
   open: boolean; onPick(term: string): void; onEscape(): void; container: React.RefObject<HTMLDivElement | null>;
 }) {
-  const { query, suggestions } = useMarketplace();
+  const { query, suggestions } = useDiscovery();
   const search = query.trim();
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const items = [...event.currentTarget.querySelectorAll<HTMLElement>("[data-search-suggestion]")];

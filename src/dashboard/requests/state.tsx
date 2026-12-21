@@ -66,15 +66,15 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
   useEffect(() => { if (page === "home" || page === "requests") void refresh(); }, [page, refresh]);
 
   const setStatus = (id: string, status: string) => setBoard(current => current && { ...current, requests: current.requests.map(item => item.id === id ? { ...item, status } : item) });
-  const close = async (id: string) => {
+  const close = useCallback(async (id: string) => {
     if (!client) return;
     const previous = board?.requests.find(item => item.id === id)?.status ?? "open";
     setStatus(id, "closed");
     try { await callRequest(client, "close_campus_request", { p_request_id: id, p_remove: false }); }
     catch (error) { setStatus(id, previous); showToast((error as Error).message, "error"); return; }
     await refreshAfterSave();
-  };
-  const message = async (reply: RequestReply) => {
+  }, [board, client, refreshAfterSave, showToast]);
+  const message = useCallback(async (reply: RequestReply) => {
     if (!client) return;
     try {
       const id = String(await callRequest(client, "start_request_conversation", { p_request_id: reply.request_id, p_responder_id: reply.responder_id }));
@@ -82,15 +82,15 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
       setActive(id);
       navigate("messages");
     } catch (error) { showToast((error as Error).message || "Could not open this conversation.", "error"); }
-  };
+  }, [client, ensureChat, navigate, setActive, showToast]);
 
-  const value: RequestsValue = {
+  const value = useMemo<RequestsValue>(() => ({
     client, load: board ? { state: "ready" } : { state: failed ? "failed" : "loading" }, refreshing, refreshFailed: failed,
-    requests: useMemo(() => board?.requests ?? [], [board]), replies: useMemo(() => board?.replies ?? [], [board]),
+    requests: board?.requests ?? [], replies: board?.replies ?? [],
     view, setView, hasMore: board?.requests.length === limit,
     loadMore: () => { limitRef.current = limit + PAGE_SIZE; setLimit(limitRef.current); void refreshAfterSave(); },
     refresh, post: () => setPosting(true), reply: setReplyTo, report: setReporting, close, message,
-  };
+  }), [board, client, close, failed, limit, message, refresh, refreshAfterSave, refreshing, view]);
   return (
     <RequestsContext.Provider value={value}>
       {children}
