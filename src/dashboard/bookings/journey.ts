@@ -43,7 +43,13 @@ function persist(userId: string, suffix: string, item: { savedAt: number; value:
   return true;
 }
 
-const store = (userId: string, suffix: string, value: unknown) => persist(userId, suffix, { savedAt: Date.now(), value });
+// A value kept only for the next page load, so it always comes from storage.
+export function readAtLoad(userId: string, suffix: string): unknown {
+  memory.delete(keys(userId, suffix).current);
+  return read(userId, suffix);
+}
+
+export const store = (userId: string, suffix: string, value: unknown) => persist(userId, suffix, { savedAt: Date.now(), value });
 const draftKey = (providerId: string, serviceId: string, agreementId = "") => `booking:${providerId}:${serviceId}:${agreementId}`;
 
 export function readDraft(userId: string, providerId: string, serviceId: string, agreementId = ""): BookingDraft | null {

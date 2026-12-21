@@ -9,6 +9,7 @@ import { matches, normalize } from "../../lib/smart-search";
 import { useActions } from "../actions";
 import { useDashboard } from "../Dashboard";
 import { serviceCategories } from "./catalog";
+import { readDiscovery, type Discovery } from "./discovery";
 import { loadMarketplace, setProviderSaved, type Listing, type MarketService, type Marketplace, type MarketplaceClient, type OwnSchedule, type PortfolioItem } from "./data";
 import type { StudentProfile } from "../session";
 
@@ -39,6 +40,8 @@ type MarketplaceValue = {
   entries: Entry[];
   query: string; setQuery(value: string): void;
   category: string; setCategory(value: string): void;
+  // What this tab restored at load, if anything.
+  restored: Discovery | null;
   filters: Filters; setFilters(value: Filters | ((current: Filters) => Filters)): void;
   saved: string[]; savingIds: Set<string>; toggleSaved(providerId: string): void;
   reviewSummary(provider: Listing): { rating: string; count: number };
@@ -88,9 +91,11 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
   const client = (env.skillflexSupabase as unknown as MarketplaceClient | null | undefined) ?? null;
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const [query, setQuery] = useState("");
-  const [category, setCategoryState] = useState("All");
-  const [filters, setFilters] = useState(emptyFilters);
+  // The search, category and filters last used in this tab.
+  const [restored] = useState(() => readDiscovery(profile.id));
+  const [query, setQuery] = useState(restored?.query ?? "");
+  const [category, setCategoryState] = useState(restored?.category ?? "All");
+  const [filters, setFilters] = useState(restored?.filters ?? emptyFilters);
   const [saved, setSaved] = useState<string[]>([]);
   const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
   const savedRef = useRef(saved);
@@ -227,7 +232,7 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
   const savedCount = data ? entries.filter(provider => saved.includes(provider.id) && !data.blocked.includes(provider.id)).length : 0;
   const value: MarketplaceValue = {
     load, retry: () => setAttempt(count => count + 1), entries, query, setQuery, category, setCategory,
-    filters, setFilters, saved, savingIds, toggleSaved, reviewSummary, client, campus, results, suggestions,
+    filters, setFilters, restored, saved, savingIds, toggleSaved, reviewSummary, client, campus, results, suggestions,
     visible: () => results("marketplace"), recent: () => results("recent"), savedList: () => results("saved"),
     newestFirst, setNewestFirst, savedCount, ownServices, putOwnService, refresh, setBlocked, putOwnSchedule, blocked: data?.blocked ?? EMPTY,
     ownPortfolio, setOwnPortfolio, profileTarget, openProfile, closeProfile, providerServices,

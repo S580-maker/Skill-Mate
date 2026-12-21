@@ -16,7 +16,7 @@ beforeAll(() => {
   HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
 });
 beforeEach(() => window.history.replaceState(null, "", "/#requests"));
-afterEach(() => { cleanup(); document.body.className = ""; });
+afterEach(() => { sessionStorage.clear(); cleanup(); document.body.className = ""; });
 
 type Row = Record<string, unknown>;
 const future = new Date(Date.now() + 5 * 86400000).toISOString();

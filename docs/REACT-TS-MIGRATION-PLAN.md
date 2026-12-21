@@ -296,7 +296,9 @@ Step 9, support, notifications, groups and a signed-in browser check (done, not 
 - `npm run test:dashboard` (`tests/react-dashboard-browser-check.cjs`): builds the dev entry, serves it with the production CSP and drives it signed in, in headless Chrome. The real Supabase SDK talks to an in-memory server (`tests/support/fake-supabase.cjs`), so database rules, Paystack, push delivery and realtime are not covered.
 - Fixed by that check: My bookings and Messages were invisible, because each wrapped itself in a second `.view` section that the CSS hides.
 
-Before the switch: restore the saved search and filters on Discover (`journey-state.js`, "Your search and filters were restored for this tab"), and check the dashboard once against the real Supabase project. Then the switch.
+Step 10, saved search (done, not live): Discover restores the search, category and filters after a reload (`src/dashboard/marketplace/discovery.ts`, same storage as `journey-state.js`) and records the `discover` and `search` journey events. The filter fields are controlled, so "View all" also shows in Sort by.
+
+Before the switch: check the dashboard once against the real Supabase project. Then the switch.
 
 ### Phase 6: admin
 

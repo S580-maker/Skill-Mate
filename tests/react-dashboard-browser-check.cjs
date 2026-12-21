@@ -172,6 +172,23 @@ async function main() {
       await call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
       await closed("#notifications-modal");
     });
+    await step("Discover restores the search and filters after a reload", async () => {
+      await go("home");
+      await type("#global-search", "logo");
+      await click("#marketplace-search-submit");
+      await click("#marketplace-filter-trigger");
+      await type('#marketplace-filters [name="max"]', "200");
+      await choose('#marketplace-filters [name="sort"]', "price-low");
+      await evaluate("window.__beforeReload=true");
+      await call("Page.reload");
+      await waitFor(`!window.__beforeReload&&document.querySelectorAll("#marketplace-grid .provider-card").length===1`, 15000);
+      assert.deepEqual(await evaluate(`[document.querySelector("#global-search").value,...["max","sort"].map(name=>document.querySelector('#marketplace-filters [name="'+name+'"]').value)]`), ["logo", "200", "price-low"]);
+      await shows("#discovery-resume", "restored for this tab");
+      await click("[data-clear-filters]");
+      await click("#search-clear");
+      await waitFor(`document.querySelectorAll("#marketplace-grid .provider-card").length===4`);
+      await click("#marketplace-filter-trigger");
+    });
     await step("Group bookings: failed join rolls back; join, leave and start one", async () => {
       await go("home");
       await click("#marketplace-grid [aria-label='View Calculus tutoring details']");
@@ -230,11 +247,13 @@ async function main() {
       await click("#account-profile-form [type=submit]");
       await shows("#account-profile-feedback", "Your profile has been saved.");
       assert.ok(db.uploads.some(item => item.path.startsWith(`profile-avatars/${me}/`) && item.size > 0));
+      const before = await evaluate(`document.documentElement.dataset.theme`);
+      const after = before === "dark" ? "light" : "dark";
       await click(".appearance-settings [data-theme-toggle]");
-      assert.equal(await evaluate(`document.documentElement.dataset.theme`), "dark");
+      assert.equal(await evaluate(`document.documentElement.dataset.theme`), after);
       await page.open("dev/dashboard.html#profile-settings");
       await waitFor(`document.querySelector("#settings-full-name")?.value==="Ama B. Mensah"`, 15000);
-      assert.equal(await evaluate(`document.documentElement.dataset.theme`), "dark");
+      assert.equal(await evaluate(`document.documentElement.dataset.theme`), after);
       await click(".appearance-settings [data-theme-toggle]");
     });
     await step("My listings publishes hours", async () => {
