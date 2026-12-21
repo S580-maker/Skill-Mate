@@ -129,7 +129,7 @@ export function Portfolio() {
       <dialog ref={dialog} className="app-modal" id="portfolio-modal" aria-labelledby="portfolio-modal-title">
         <form ref={form} className="modal-frame" id="portfolio-form" noValidate onSubmit={submit}>
           <button className="modal-close" type="button" aria-label="Close" onClick={() => dialog.current?.close()}>×</button>
-          <p className="eyebrow">Show your work</p><h2 id="portfolio-modal-title">Add to your portfolio</h2>
+          <h2 id="portfolio-modal-title">Add to your portfolio</h2>
           <p className="modal-description">Add a project title and a short description to showcase your skills.</p>
           <label>Project title<input id="portfolio-title" name="portfolio-title" required maxLength={50} placeholder="e.g. Society event poster" /></label>
           <label>What did you create?<textarea id="portfolio-description" name="portfolio-description" rows={3} required maxLength={180} placeholder="Tell students about the project..."></textarea></label>

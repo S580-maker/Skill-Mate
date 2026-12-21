@@ -79,7 +79,7 @@ test("Discover lists same-campus services only, with counts and recent listings"
   await settle();
   expect(page.titles().sort()).toEqual(["Laptop repair", "Maths tutoring"]);
   expect(page.$("#marketplace-result-count").textContent).toBe("2 services");
-  expect(page.$("#marketplace-heading").textContent).toBe("Featured Services");
+  expect(page.$("#marketplace-heading").textContent).toBe("Featured services");
   expect(page.titles("#recent-grid")).toEqual(["Maths tutoring", "Laptop repair"]);
   expect(page.$("[data-student-name]").textContent).toBe("Ama");
   expect(page.$('.provider-card .verified-dot')).not.toBeNull();
@@ -124,7 +124,7 @@ test("filters show on demand and narrow by price; View all sorts newest first", 
   expect(page.titles()).toEqual(["Maths tutoring"]);
   fireEvent.input(max, { target: { value: "" } });
   fireEvent.click(page.$("#recent-view-all"));
-  expect(page.$("#marketplace-heading").textContent).toBe("Recently Added");
+  expect(page.$("#marketplace-heading").textContent).toBe("Recently added");
   expect(page.titles()).toEqual(["Maths tutoring", "Laptop repair"]);
 });
 

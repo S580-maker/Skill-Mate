@@ -12,7 +12,7 @@ export function Saved() {
   const providers = savedList();
   return (
     <>
-      <div className="view-heading"><div><p className="eyebrow">Your shortlist</p><h1>Saved providers</h1><p>People and services you want to come back to.</p></div><button className="button button-outline" type="button" data-page-link="home" onClick={explore}>Explore services</button></div>
+      <div className="view-heading"><div><h1>Saved providers</h1><p>People and services you want to come back to.</p></div><button className="button button-outline" type="button" data-page-link="home" onClick={explore}>Explore services</button></div>
       <div className="marketplace-grid" id="saved-grid">
         {load.state !== "ready" ? <GridState /> : providers.length
           ? providers.map(provider => <ProviderCard key={`${provider.id}:${provider.serviceId}`} provider={provider} />)

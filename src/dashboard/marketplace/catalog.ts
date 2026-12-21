@@ -45,6 +45,16 @@ const categoryIcons: Record<string, string> = {
   "Moving help": "➜",
 };
 
+// The flyer colour of a category (redesign.css, [data-paper]).
+const papers: [RegExp, string][] = [
+  [/tutor|academ|language|study/i, "tutoring"], [/design|art|craft/i, "design"], [/writ|proof|transl|cv|resume/i, "writing"],
+  [/tech|web|cod|program|repair|data/i, "tech"], [/media|photo|video|edit/i, "media"], [/event|music|dj|decor/i, "events"],
+  [/life|beauty|hair|fashion|fitness|food|clean|laundry/i, "lifestyle"],
+];
+export function categoryPaper(category: string): string {
+  return papers.find(([pattern]) => pattern.test(category))?.[1] ?? "other";
+}
+
 export function getCategoryIcon(category: string): string {
   return categoryIcons[category] || "✦";
 }

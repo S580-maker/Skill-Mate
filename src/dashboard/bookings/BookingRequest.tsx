@@ -222,7 +222,7 @@ export function BookingRequestProvider({ children }: { children: ReactNode }) {
       <dialog ref={dialog} className="app-modal booking-modal" id="booking-modal" aria-labelledby="booking-title" onClose={() => setTarget(null)}>
         {target && service && <form ref={form} className="modal-frame booking-form" id="booking-form" noValidate onSubmit={submit}>
           <header className="booking-header">
-            <div><p className="eyebrow">Booking request</p><h2 id="booking-title">{quote ? "Request a custom quote" : "Request this service"}</h2></div>
+            <div><h2 id="booking-title">{quote ? "Request a custom quote" : "Request this service"}</h2></div>
             <button className="modal-close" type="button" aria-label="Close booking" onClick={close}>×</button>
           </header>
           <p className="booking-context" id="booking-description">{target.context}</p>
