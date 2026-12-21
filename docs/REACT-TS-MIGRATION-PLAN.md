@@ -272,7 +272,17 @@ Step 6, earnings and payouts (done, not live). `src/dashboard/earnings/` holds:
 
 Verified: component tests (totals and lists, transfers disabled, bank filter and label, retry key reused after a non-final failure and cleared on success, over-balance refused, Withdraw without a destination, saving a destination, Check status), typecheck, build, `npm test` and the full Vitest suite. Not checked in a browser: the dev page needs a signed-in session and Paystack transfer keys.
 
-Next steps, one feature each: profile and settings (with availability and Report), requests and activity, then the switch.
+Step 7, profile and settings (done, not live):
+- `src/dashboard/settings/`: profile details with photo and CV (a failed save removes the new uploads and restores the previous CV), password, notification preferences, browser push, the seller entry, account closure and the "Add your student details" reminder.
+- `src/dashboard/account/`: private details (student ID, location, open verification request) and the dialogs any section can open: Edit profile, campus verification, safety tips, Report and blocked students. Report works from the provider profile, the chat menu and the safety tips.
+- `src/dashboard/provider/Availability.tsx`: weekly hours, time zone, appointment length and days off.
+- The shell keeps the profile in state (`updateProfile`), so a save shows everywhere without reloading the marketplace from scratch.
+- `src/lib/theme.ts` (and the generated `theme.js`) now handles theme toggles with one delegated click listener, because React renders the toggle after page load.
+- Differences from `user.js`: when a report is saved but the block fails, the dialog closes and says so, instead of asking for the report again. Edit profile does not open until the private details have loaded, because saving writes all of them.
+
+Verified: component tests (save, failed save with CV rollback, CV replacement order, password, notifications, account closure, reminder and editor, campus change, verification cleanup, hours, report, block and unblock), typecheck, build, `npm test`, the full Vitest suite, `test:build`, `test:landing` and `test:ui`. Not checked in a browser: the dev page needs a signed-in session.
+
+Next steps, one feature each: requests and activity, then the switch. Still to move before the switch: Help & support (support tickets and contacts), the notifications dialog and group requests ("Book with friends").
 
 ### Phase 6: admin
 

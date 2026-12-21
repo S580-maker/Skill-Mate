@@ -9,7 +9,8 @@ import { matches, normalize } from "../../lib/smart-search";
 import { useActions } from "../actions";
 import { useDashboard } from "../Dashboard";
 import { serviceCategories } from "./catalog";
-import { loadMarketplace, setProviderSaved, type Listing, type MarketService, type Marketplace, type MarketplaceClient, type PortfolioItem } from "./data";
+import { loadMarketplace, setProviderSaved, type Listing, type MarketService, type Marketplace, type MarketplaceClient, type OwnSchedule, type PortfolioItem } from "./data";
+import type { StudentProfile } from "../session";
 
 export type Entry = Listing;
 type Load = { state: "loading" } | { state: "failed" } | { state: "ready"; data: Marketplace };
@@ -57,7 +58,11 @@ type MarketplaceValue = {
   putOwnService(service: MarketService): void;
   // Reloads in the background after a saved change. A failed reload keeps
   // the change: it only tells the student to reload.
-  refresh(): Promise<void>;
+  // Pass the profile when it has just changed. Resolves whether it reloaded.
+  refresh(me?: StudentProfile): Promise<boolean>;
+  // Optimistic changes to the block list and to the student's own hours.
+  setBlocked(update: (ids: string[]) => string[]): void;
+  putOwnSchedule(schedule: OwnSchedule | null): void;
   // The student's own portfolio, newest first, and a setter for optimistic changes.
   ownPortfolio: PortfolioItem[];
   setOwnPortfolio(update: (items: PortfolioItem[]) => PortfolioItem[]): void;
@@ -90,12 +95,15 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
   const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
   const savedRef = useRef(saved);
   savedRef.current = saved;
+  // Editing the profile must not reload the marketplace from scratch; saves call refresh().
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
 
   useEffect(() => {
     if (!client) { setLoad({ state: "failed" }); return; }
     let current = true;
     setLoad({ state: "loading" });
-    loadMarketplace(client, profile).then(data => {
+    loadMarketplace(client, profileRef.current).then(data => {
       if (!current) return;
       setSaved(data.saved);
       setLoad({ state: "ready", data });
@@ -104,7 +112,7 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
       if (current) setLoad({ state: "failed" });
     });
     return () => { current = false; };
-  }, [client, profile, attempt]);
+  }, [client, profile.id, attempt]);
 
   const data = load.state === "ready" ? load.data : null;
   const entries = useMemo(() => data ? expandListings(data.providers, data.services as Parameters<typeof expandListings>[1]) as Entry[] : [], [data]);
@@ -183,17 +191,30 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
     setLoad(current => current.state !== "ready" ? current : { state: "ready", data: { ...current.data,
       services: [service, ...current.data.services.filter(item => item.id !== service.id)] } });
   }, []);
-  const refresh = useCallback(async () => {
-    if (!client) return;
+  const refresh = useCallback(async (me?: StudentProfile) => {
+    if (!client) return false;
     try {
-      const fresh = await loadMarketplace(client, profile);
+      const fresh = await loadMarketplace(client, me ?? profileRef.current);
       setSaved(fresh.saved);
       setLoad({ state: "ready", data: fresh });
+      return true;
     } catch (error) {
       console.error("Change saved, but account data could not be refreshed.", error);
       toast("Your change was saved. Some details could not refresh; reload to sync them.", "error");
+      return false;
     }
-  }, [client, profile, toast]);
+  }, [client, toast]);
+  const setBlocked = useCallback((update: (ids: string[]) => string[]) => {
+    setLoad(current => current.state !== "ready" ? current : { state: "ready", data: { ...current.data, blocked: update(current.data.blocked) } });
+  }, []);
+  const putOwnSchedule = useCallback((schedule: OwnSchedule | null) => {
+    setLoad(current => {
+      if (current.state !== "ready") return current;
+      const scheduled = new Map(current.data.scheduled);
+      if (schedule?.is_published) scheduled.set(profile.id, schedule.timezone); else scheduled.delete(profile.id);
+      return { state: "ready", data: { ...current.data, ownSchedule: schedule, scheduled } };
+    });
+  }, [profile.id]);
   const ownPortfolio = data?.ownPortfolio ?? [];
   const setOwnPortfolio = useCallback((update: (items: PortfolioItem[]) => PortfolioItem[]) => {
     setLoad(current => current.state !== "ready" ? current : { state: "ready", data: { ...current.data, ownPortfolio: update(current.data.ownPortfolio) } });
@@ -208,7 +229,7 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
     load, retry: () => setAttempt(count => count + 1), entries, query, setQuery, category, setCategory,
     filters, setFilters, saved, savingIds, toggleSaved, reviewSummary, client, campus, results, suggestions,
     visible: () => results("marketplace"), recent: () => results("recent"), savedList: () => results("saved"),
-    newestFirst, setNewestFirst, savedCount, ownServices, putOwnService, refresh, blocked: data?.blocked ?? EMPTY,
+    newestFirst, setNewestFirst, savedCount, ownServices, putOwnService, refresh, setBlocked, putOwnSchedule, blocked: data?.blocked ?? EMPTY,
     ownPortfolio, setOwnPortfolio, profileTarget, openProfile, closeProfile, providerServices,
   };
   return <MarketplaceContext.Provider value={value}>{children}</MarketplaceContext.Provider>;

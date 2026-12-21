@@ -1,7 +1,8 @@
 // Every feature's state, nested so later providers can read earlier ones,
 // plus the dialogs any section can open (provider profile, booking request,
-// price offer).
+// price offer, profile editor, verification, report and safety).
 import type { ReactNode } from "react";
+import { AccountProvider } from "./account/state";
 import { BookingRequestProvider } from "./bookings/BookingRequest";
 import { BookingsProvider } from "./bookings/state";
 import { ProviderProfile } from "./marketplace/ProviderProfile";
@@ -12,10 +13,10 @@ import { NegotiationProvider } from "./negotiation/state";
 
 export function Providers({ children }: { children: ReactNode }) {
   return (
-    <MarketplaceProvider><MessagesProvider><BookingsProvider><NegotiationProvider><BookingRequestProvider>
+    <MarketplaceProvider><MessagesProvider><BookingsProvider><NegotiationProvider><BookingRequestProvider><AccountProvider>
       {children}
       <ProviderProfile />
       <OfferDialog />
-    </BookingRequestProvider></NegotiationProvider></BookingsProvider></MessagesProvider></MarketplaceProvider>
+    </AccountProvider></BookingRequestProvider></NegotiationProvider></BookingsProvider></MessagesProvider></MarketplaceProvider>
   );
 }

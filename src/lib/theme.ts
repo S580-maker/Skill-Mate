@@ -36,22 +36,22 @@ export function initializeTheme(): void {
 
   document.addEventListener("DOMContentLoaded", () => {
     updateThemeButtons();
-    document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
-      button.addEventListener("click", () => {
-        const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-        savedTheme = nextTheme;
-        const root = document.documentElement;
-        root.classList.add("theme-transition");
-        document.documentElement.dataset.theme = nextTheme;
-        window.clearTimeout(themeTransitionTimer);
-        themeTransitionTimer = window.setTimeout(() => root.classList.remove("theme-transition"), 250);
-        try {
-          localStorage.setItem(storageKey, nextTheme);
-        } catch (error) {
-          console.warn("Could not save the Skill Flex theme preference.", error);
-        }
-        updateThemeButtons();
-      });
+    // Delegated, so toggles rendered later (the React dashboard) work too.
+    document.addEventListener("click", (event) => {
+      if (!(event.target instanceof Element) || !event.target.closest("[data-theme-toggle]")) return;
+      const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      savedTheme = nextTheme;
+      const root = document.documentElement;
+      root.classList.add("theme-transition");
+      document.documentElement.dataset.theme = nextTheme;
+      window.clearTimeout(themeTransitionTimer);
+      themeTransitionTimer = window.setTimeout(() => root.classList.remove("theme-transition"), 250);
+      try {
+        localStorage.setItem(storageKey, nextTheme);
+      } catch (error) {
+        console.warn("Could not save the Skill Flex theme preference.", error);
+      }
+      updateThemeButtons();
     });
     colorScheme?.addEventListener("change", (event) => {
       if (savedTheme) return;

@@ -2,6 +2,7 @@
 // saved services, blocks, reviews, portfolio and published schedules.
 // Ported from the marketplace part of loadSupabaseState in user.js.
 import { metadata, normalizeNegotiationMode, type ServiceRow } from "../../lib/service-form-utils";
+import type { Schedule } from "../../lib/marketplace-growth-utils";
 import { initialsFor } from "../initials";
 
 type DbError = { code?: string; message?: string };
@@ -44,7 +45,10 @@ export type Marketplace = {
   reviews: Review[]; schedulesAvailable: boolean;
   // Providers with published hours, mapped to the hours' time zone.
   scheduled: Map<string, string>;
+  // The student's own hours, published or saved privately.
+  ownSchedule: OwnSchedule | null;
 };
+export type OwnSchedule = Schedule & { is_published: boolean };
 export type OwnProfile = { id: string; name: string; university: string; course: string; bio: string; verified: boolean; avatarUrl: string; skills: string[]; cvPath: string; cvName: string };
 
 const DATA_PAGE_SIZE = 100;
@@ -153,6 +157,7 @@ export async function loadMarketplace(client: MarketplaceClient, me: OwnProfile,
       image: item.image_path ? client.storage.from("portfolio-images").getPublicUrl(item.image_path).data.publicUrl : "",
     })),
     blocked: ((blocks.data || []) as Row[]).map(block => block.blocked_id),
+    ownSchedule: (schedules.find(item => item.provider_id === me.id) as OwnSchedule | undefined) ?? null,
     scheduled: new Map(schedules.filter(item => item.is_published).map(item => [item.provider_id as string, String(item.timezone || "")])),
   };
 }

@@ -2,7 +2,7 @@
 // Markup generated from index.html (#view-home); behaviour from user.js
 // (renderMarketplace, search handlers) and marketplace-growth.js (filters).
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { useActions } from "../actions";
+import { useAccount } from "../account/state";
 import { useDashboard } from "../Dashboard";
 import { initialsFor } from "../initials";
 import { CategoryModal, CategoryStrip, GridState, ProviderCard, SearchSuggestions } from "./parts";
@@ -10,7 +10,6 @@ import { emptyFilters, useMarketplace } from "./state";
 
 export function Discover() {
   const { profile, navigate, page } = useDashboard();
-  const { showToast } = useActions();
   const market = useMarketplace();
   const { load, query, setQuery, category, newestFirst, setNewestFirst, setFilters, savedCount } = market;
   const [searchOpen, setSearchOpen] = useState(false);
@@ -24,7 +23,7 @@ export function Discover() {
   const visible = market.visible();
   const recent = market.recent();
   const shortcut = typeof navigator !== "undefined" && navigator.platform?.toLowerCase().includes("mac") ? "⌘ K" : "Ctrl K";
-  const later = () => showToast("This opens in a later step of the React dashboard.");
+  const { openSafety, createService } = useAccount();
   const go = (target: string) => (event: MouseEvent) => { event.preventDefault(); navigate(target, { focusHeading: true }); };
 
   useBodyClass("search-open", searchOpen);
@@ -145,11 +144,11 @@ export function Discover() {
       <div className="marketplace-grid" id="marketplace-grid">{grid}</div>
       <section className="recent-services" id="recent-services" aria-labelledby="recent-heading"><div className="marketplace-heading"><div><h2 id="recent-heading">Recently added</h2><p>New services from students around campus.</p></div><button className="subtle-button" type="button" id="recent-view-all" onClick={viewAllRecent}>View all</button></div><div className="marketplace-grid" id="recent-grid">{recentGrid}</div></section>
       <aside className="request-board-entry"><div><h2>Need help finding a service?</h2><p>Post your task and let students on your campus offer to help.</p></div><button className="button button-primary" type="button" data-new-request>Post what you need</button></aside>
-      <section className="safety-note"><span className="safety-note-icon">✓</span><span><strong>Made for students. Built around trust.</strong><small>See campus badges, keep booking records, and report or block when needed. <button type="button" data-open="safety-modal" onClick={later}>Read our safety tips</button></small></span></section>
+      <section className="safety-note"><span className="safety-note-icon">✓</span><span><strong>Made for students. Built around trust.</strong><small>See campus badges, keep booking records, and report or block when needed. <button type="button" data-open="safety-modal" onClick={openSafety}>Read our safety tips</button></small></span></section>
       </div><aside className="marketplace-activity" aria-label="My activity">
         <section className="welcome-card"><span className="activity-avatar" data-activity-avatar aria-hidden="true">{initialsFor(profile.name || "Student")}</span><p className="eyebrow">Your campus, connected</p><h2>Welcome back, <span data-student-name>{profile.name?.trim().split(/\s+/)[0] || "student"}</span></h2><p>Discover services, book help, or offer your own skills.</p><span className="activity-campus" data-student-campus>{profile.university || "Campus not set"}</span></section>
         <section className="activity-card"><div className="activity-card-heading"><h2>Your activity</h2><a href="#activity" data-page-link="activity" onClick={go("activity")} aria-label="View all activity"></a></div><div className="activity-links"><a href="#bookings" data-page-link="bookings" onClick={go("bookings")}><span>Upcoming bookings</span><strong data-activity-count="bookings">0</strong></a><a href="#messages" data-page-link="messages" onClick={go("messages")}><span>Unread messages</span><strong data-activity-count="messages">0</strong></a><a href="#saved" data-page-link="saved" onClick={go("saved")}><span>Saved services</span><strong data-activity-count="saved">{savedCount}</strong></a></div></section>
-        <section className="offer-skill-card"><span className="offer-icon" aria-hidden="true">&#10023;</span><h2>Offer Your Skill</h2><p>Turn what you're good at into opportunities for other students.</p><button type="button" className="button" data-open="service-modal">Create a Service</button></section>
+        <section className="offer-skill-card"><span className="offer-icon" aria-hidden="true">&#10023;</span><h2>Offer Your Skill</h2><p>Turn what you're good at into opportunities for other students.</p><button type="button" className="button" data-open="service-modal" onClick={createService}>Create a Service</button></section>
       </aside></div>
       <CategoryModal dialog={categoryDialog} />
     </>

@@ -1,8 +1,9 @@
 // "My listings": the provider summary, profile card and the student's own
 // services with Edit and Pause/Activate. Ported from renderListings, the
 // provider part of renderAll and the #listing-list handler in user.js, and
-// the #view-provider markup in index.html. Availability moves here later.
-import { useRef, useState } from "react";
+// the #view-provider markup in index.html.
+import { useEffect, useRef, useState } from "react";
+import { useAccount } from "../account/state";
 import { useActions } from "../actions";
 import { useDashboard } from "../Dashboard";
 import { initialsFor } from "../initials";
@@ -11,6 +12,7 @@ import type { MarketService } from "../marketplace/data";
 import { useBookings } from "../bookings/state";
 import { coverUrl, currency, detailLabel, GridState, priceLabel } from "../marketplace/parts";
 import { useMarketplace } from "../marketplace/state";
+import { Availability } from "./Availability";
 import { Portfolio } from "./Portfolio";
 import { ServiceEditor, type OwnListing, type ServiceEditorHandle } from "./ServiceEditor";
 
@@ -51,7 +53,15 @@ export function MyListings() {
   const { profile } = useDashboard();
   const { load, client, ownServices, putOwnService, refresh } = useMarketplace();
   const { run, showToast } = useActions();
+  const { editProfile, serviceRequests } = useAccount();
   const editor = useRef<ServiceEditorHandle>(null);
+  // Another section asked for a new listing: open the editor once the data is here.
+  const handledRequests = useRef(serviceRequests);
+  useEffect(() => {
+    if (load.state !== "ready" || handledRequests.current === serviceRequests) return;
+    handledRequests.current = serviceRequests;
+    editor.current?.open();
+  }, [load.state, serviceRequests]);
   // Optimistic copies of listings that are being saved, by id.
   const [pending, setPending] = useState<Record<string, OwnListing>>({});
   const [toggling, setToggling] = useState<Set<string>>(new Set());
@@ -118,8 +128,9 @@ export function MyListings() {
           <div><span className={`verified-pill${profile.verified ? " is-verified" : ""}`}>{profile.verified ? "✓ Campus verified" : "Campus verification pending"}</span>
             <h2>{profile.name}</h2><p>{profile.bio || "Student service provider"} · {profile.university || "Campus not set"}</p>
             <div className="profile-tags">{tags.map(tag => <span key={tag}>{tag}</span>)}</div></div></div>
-        <button className="button button-outline" type="button" data-open="profile-modal" onClick={() => showToast("This opens in a later step of the React dashboard.")}>Edit profile</button>
+        <button className="button button-outline" type="button" data-open="profile-modal" onClick={editProfile}>Edit profile</button>
       </article>
+      <Availability />
       <div className="section-heading"><div><h2>Your listings</h2><p>Update your services and availability.</p></div></div>
       <div className="listing-list" id="listing-list">
         {!data ? <GridState /> : listings.length

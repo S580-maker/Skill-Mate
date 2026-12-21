@@ -10,7 +10,7 @@ import type { MarketService, MarketplaceClient } from "../marketplace/data";
 import { coverUrl, currency } from "../marketplace/parts";
 import { useMarketplace } from "../marketplace/state";
 
-type DbError = { message?: string } | null;
+type DbError = { code?: string; message?: string } | null;
 // The writes the editor needs on top of the marketplace reads.
 export type EditorClient = Omit<MarketplaceClient, "storage"> & {
   rpc(name: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: DbError }>;

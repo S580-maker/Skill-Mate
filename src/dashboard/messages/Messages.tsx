@@ -5,6 +5,7 @@
 // #chat-panel handlers in user.js. The price panel arrives with negotiation.
 import { useChatPriceExtras } from "../negotiation/ChatPrice";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useAccount } from "../account/state";
 import { useActions } from "../actions";
 import { useDashboard } from "../Dashboard";
 import { initialsFor } from "../initials";
@@ -25,7 +26,6 @@ function conversationTime(message: Message | undefined): string {
 export type ChatExtras = {
   panel?(chat: Chat): ReactNode;
   timeline?(chat: Chat): { createdAt: string; key: string; node: ReactNode }[];
-  onReport?(otherId: string): void;
 };
 
 export function Messages({ extras: given }: { extras?: ChatExtras }) {
@@ -90,6 +90,7 @@ function presenceLabel(chat: Chat, presence: ReturnType<typeof useMessages>["pre
 function ChatThread({ chat, extras }: { chat: Chat; extras: ChatExtras }) {
   const { profile } = useDashboard();
   const { showToast } = useActions();
+  const { openReport } = useAccount();
   const messages = useMessages();
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -187,7 +188,7 @@ function ChatThread({ chat, extras }: { chat: Chat; extras: ChatExtras }) {
         <span className="chat-contact"><strong>{chat.name}</strong>
           <small id="chat-status" data-status={messages.presence.connection || (messages.presence.online ? "online" : messages.presence.typing ? "typing" : "offline")}>{status}</small></span>
         <details className="chat-header-menu"><summary className="chat-menu-trigger" aria-label="Chat options">⋯</summary>
-          <span className="chat-menu-popover"><button type="button" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); (extras.onReport ?? (() => showToast("This opens in a later step of the React dashboard.")))(chat.otherId); }}>Report student</button></span></details>
+          <span className="chat-menu-popover"><button type="button" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); openReport({ id: chat.otherId, name: chat.name }); }}>Report student</button></span></details>
       </header>
       {extras.panel?.(chat)}
       <div className="chat-messages" id="chat-messages" ref={scroller} aria-live="polite" aria-relevant="additions text" onScroll={onScroll}>
