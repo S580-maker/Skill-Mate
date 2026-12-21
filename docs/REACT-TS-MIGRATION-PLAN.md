@@ -282,7 +282,14 @@ Step 7, profile and settings (done, not live):
 
 Verified: component tests (save, failed save with CV rollback, CV replacement order, password, notifications, account closure, reminder and editor, campus change, verification cleanup, hours, report, block and unblock), typecheck, build, `npm test`, the full Vitest suite, `test:build`, `test:landing` and `test:ui`. Not checked in a browser: the dev page needs a signed-in session.
 
-Next steps, one feature each: requests and activity, then the switch. Still to move before the switch: Help & support (support tickets and contacts), the notifications dialog and group requests ("Book with friends").
+Step 8, requests and activity (done, not live):
+- `src/dashboard/requests/`: the campus request board (filters, Refresh, Load more), Post a request, Offer to help, Report, Close (rolled back on failure) and Message student. A failed refresh keeps the last board.
+- Discover shows up to two online requests after the services, and "Post what you need" opens the post dialog.
+- `src/dashboard/activity/Activity.tsx`: My activity. Discover's activity card uses the same counts, so bookings and messages are no longer fixed at 0.
+
+Verified: component tests (board filters, post and failed post, reply, duplicate report, close and rollback, messaging a responder, load failure and paging, featured requests, activity counts), typecheck, build, `npm test`, the full Vitest suite and `test:build`. Not checked in a browser: the dev page needs a signed-in session.
+
+Still to move before the switch: Help & support (support tickets and contacts), the notifications dialog and group requests ("Book with friends").
 
 ### Phase 6: admin
 
