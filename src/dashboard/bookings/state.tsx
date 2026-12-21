@@ -2,7 +2,7 @@
 // status changes, unpaid cancellations, payment checks and reviews.
 // Ported from persistBookingStatus, checkBookingPayment, the #user-booking-list
 // click handler and the #review-form handler in user.js.
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useActions } from "../actions";
 import { useDashboard } from "../Dashboard";
 import type { MarketplaceClient } from "../marketplace/data";
@@ -73,16 +73,30 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
   const bookingsRef = useRef(bookings);
   bookingsRef.current = bookings;
 
+  // Reads can overlap each other and saves. The newest read wins, a read that
+  // began before a save finished is repeated, and changes still being saved
+  // (and requests still being sent) stay on screen.
+  const reads = useRef({ started: 0, applied: 0, changedAt: 0, latest: [] as Booking[] });
+  const unsaved = useRef(new Map<string, Partial<Booking>>());
+  const unsent = useRef(new Set<string>());
   const fetchBookings = useCallback(async () => {
     if (!client) throw new Error("Supabase is not available.");
-    const next = await loadBookings(client, profile.id);
-    setBookings(next);
-    return next;
+    for (;;) {
+      const request = ++reads.current.started;
+      const next = await loadBookings(client, profile.id);
+      if (request < reads.current.applied) return reads.current.latest;
+      if (request <= reads.current.changedAt) continue;
+      Object.assign(reads.current, { applied: request, latest: next });
+      const shown = next.map(item => unsaved.current.has(item.id) ? { ...item, ...unsaved.current.get(item.id) } : item);
+      setBookings(list => [...list.filter(item => unsent.current.has(item.id)), ...shown]);
+      setLoad(current => current.state === "ready" ? current : { state: "ready" });
+      return next;
+    }
   }, [client, profile.id]);
 
   useEffect(() => {
     let current = true;
-    fetchBookings().then(() => { if (current) setLoad({ state: "ready" }); }, error => {
+    fetchBookings().catch(error => {
       console.error("Skill Flex bookings failed to load.", error);
       if (current) setLoad({ state: "failed" });
     });
@@ -105,6 +119,10 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
     setFocused({ id });
   }, "Could not open this booking.", { loadingMessage: "Opening booking…", friendlyFailureMessage: "This booking is no longer available to your account." }), [fetchBookings, navigate, run]);
   const patch = (id: string, change: Partial<Booking>) => setBookings(list => list.map(item => item.id === id ? { ...item, ...change } : item));
+  // Shows a change while it saves; settle() ends that once it is saved or undone.
+  const show = (id: string, change: Partial<Booking>) => { unsaved.current.set(id, change); patch(id, change); };
+  const settle = (id: string) => { unsaved.current.delete(id); reads.current.changedAt = reads.current.started; };
+  const undo = (id: string, previous: Partial<Booking>) => { settle(id); patch(id, previous); };
   const track = (id: string, on: boolean) => setPendingIds(ids => { const next = new Set(ids); if (on) next.add(id); else next.delete(id); return next; });
   const setNotice = (id: string, notice: string) => setNotices(current => {
     const next = { ...current };
@@ -126,11 +144,12 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
         : status === "Confirmed" ? await client.rpc("accept_booking_request", { p_booking_id: booking.id })
           : await client.rpc("update_booking_status", { p_booking_id: booking.id, p_status: toDatabaseStatus(status) });
       if (result.error) throw result.error;
+      settle(booking.id);
       await refresh();
       showToast(status === "Completed" ? own ? "Marked complete. The client must verify the service." : "Service completion verified." : statusToasts[status] || "Booking updated.");
     }, "Could not update this booking.", {
       loadingMessage: "Saving booking…", formatFailureMessage: statusFailureMessage,
-      optimistic: () => patch(booking.id, optimistic), rollback: () => patch(booking.id, previous),
+      optimistic: () => show(booking.id, optimistic), rollback: () => undo(booking.id, previous),
     }).finally(() => track(booking.id, false));
   }, [client, pendingIds, profile.id, refresh, run, showToast]);
 
@@ -183,6 +202,7 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
       const { error } = await client.rpc("cancel_unpaid_booking_by_customer", { p_booking_id: booking.id });
       if (error) throw error;
       setNotice(booking.id, "");
+      settle(booking.id);
       patch(booking.id, { status: "Cancelled" });
       const refreshed = await refresh();
       showToast(refreshed ? "Your booking is cancelled. No payment is due, and the provider has been notified."
@@ -194,7 +214,7 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
 
   const markPaymentFailed = useCallback((bookingId: string) => {
     const current = bookingsRef.current.find(item => item.id === bookingId);
-    if (current && !isTerminal(current) && isAwaitingPayment(current)) patch(bookingId, { paymentStatus: "failed", latestPaymentStatus: "failed" });
+    if (current && !isTerminal(current) && isAwaitingPayment(current)) { settle(bookingId); patch(bookingId, { paymentStatus: "failed", latestPaymentStatus: "failed" }); }
   }, []);
 
   const checkPayment = useCallback((booking: Booking) => {
@@ -258,6 +278,7 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
     void run(async () => {
       const { error } = await client.rpc("respond_booking_appointment", { p_proposal_id: previous.pendingAppointmentProposalId, p_accept: accept });
       if (error) throw error;
+      settle(booking.id);
       const refreshed = await refresh();
       showToast(!refreshed ? "Your response was saved. Reload the page to refresh the latest booking details."
         : accept ? booking.status === "Confirmed" ? "Suggested time accepted. The confirmed booking schedule is updated."
@@ -265,11 +286,12 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
           : "Suggested time declined. The original appointment time remains.", refreshed ? "success" : "error");
     }, "Could not respond to the suggested appointment.", {
       loadingMessage: "Updating appointment…",
-      optimistic: () => patch(booking.id, optimistic), rollback: () => patch(booking.id, previous),
+      optimistic: () => show(booking.id, optimistic), rollback: () => undo(booking.id, previous),
     });
   }, [client, refresh, run, showToast]);
 
   const addPending = useCallback((booking: Partial<Booking> & Pick<Booking, "id" | "serviceId" | "providerId" | "customerId" | "service" | "status">) => {
+    unsent.current.add(booking.id);
     setBookings(list => [{
       customer: "", category: "", scheduledAt: "", date: "", time: "", durationMinutes: 60, price: 0, listedPrice: 0, currency: "GHS",
       type: "Individual", groupId: null, note: "", workStartedAt: null, providerAcceptedAt: null, customerCompletedAt: null,
@@ -280,6 +302,7 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
     setPendingIds(ids => new Set(ids).add(booking.id));
   }, []);
   const removePending = useCallback((id: string) => {
+    unsent.current.delete(id);
     setBookings(list => list.filter(item => item.id !== id));
     setPendingIds(ids => { const next = new Set(ids); next.delete(id); return next; });
   }, []);
@@ -289,14 +312,17 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
     setCount("bookings", bookings.filter(booking => !["Declined", "Cancelled", "Completed"].includes(booking.status)).length);
   }, [bookings, setCount]);
 
-  const reviewedIds = new Set([...reviewed, ...(marketLoad.state === "ready" ? marketLoad.data.reviews.map(review => review.bookingId) : [])]);
-  const withReviews = bookings.map(booking => ({ ...booking, reviewed: reviewedIds.has(booking.id) }));
-  const pendingReviews = load.state === "ready" && marketLoad.state === "ready"
-    ? withReviews.filter(booking => booking.status === "Completed" && !booking.reviewed && booking.customerId === profile.id) : [];
+  const withReviews = useMemo(() => {
+    const reviewedIds = new Set([...reviewed, ...(marketLoad.state === "ready" ? marketLoad.data.reviews.map(review => review.bookingId) : [])]);
+    return bookings.map(booking => ({ ...booking, reviewed: reviewedIds.has(booking.id) }));
+  }, [bookings, marketLoad, reviewed]);
+  const pendingReviews = useMemo(() => load.state === "ready" && marketLoad.state === "ready"
+    ? withReviews.filter(booking => booking.status === "Completed" && !booking.reviewed && booking.customerId === profile.id) : [], [load, marketLoad, profile.id, withReviews]);
 
-  const value: BookingsValue = {
+  const value = useMemo<BookingsValue>(() => ({
     load, bookings: withReviews, pendingIds, notices, isOwn, showBooking, focused, refresh, setStatus, cancelUnpaid, cancelUnpaidAsCustomer,
     checkPayment, markPaymentFailed, submitReview, pendingReviews, proposeTime, respondTime, addPending, removePending,
-  };
+  }), [load, withReviews, pendingIds, notices, isOwn, showBooking, focused, refresh, setStatus, cancelUnpaid, cancelUnpaidAsCustomer,
+    checkPayment, markPaymentFailed, submitReview, pendingReviews, proposeTime, respondTime, addPending, removePending]);
   return <BookingsContext.Provider value={value}>{children}</BookingsContext.Provider>;
 }

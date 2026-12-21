@@ -7,12 +7,12 @@ import { flushSync } from "react-dom";
 import { popularCategories, safeImageUrl } from "../../lib/marketplace-utils";
 import { deliveryLabels } from "../../lib/service-form-utils";
 import { useDashboard } from "../Dashboard";
-import { categoryOutlinePaths, getCategoryIcon, serviceCategories } from "./catalog";
+import { categoryOutlinePaths, categoryPaper, getCategoryIcon, serviceCategories } from "./catalog";
 import { useBookingRequest } from "../bookings/BookingRequest";
 import { useMessages } from "../messages/state";
 import type { MarketplaceClient } from "./data";
 import type { Entry } from "./state";
-import { useMarketplace } from "./state";
+import { useDiscovery, useMarketplace } from "./state";
 
 export function currency(amount: number | string): string {
   return `GH₵ ${Number(amount).toLocaleString("en-GH")}`;
@@ -68,13 +68,15 @@ export function ProviderCard({ provider }: { provider: Entry }) {
   const image = safeImageUrl(cover || provider.portfolio.find(item => item.image)?.image);
   const reviews = reviewSummary(provider);
   const detail = detailLabel(provider);
+  const photo = Boolean(image) && !coverFailed;
   return (
     <article className="provider-card">
-      <div className={`provider-card-cover cover-${provider.color}`}>
+      <div className="provider-card-cover" data-paper={categoryPaper(provider.category)}>
         <button type="button" className="listing-cover-button" aria-label={`View ${provider.service} details`} onClick={showProfile}>
-          <span className="cover-fallback"><span aria-hidden="true"><CategoryIcon category={provider.category} /></span><strong>{provider.category}</strong><small>Student service</small></span>
-          {image && !coverFailed && <img className="service-marketplace-cover" src={image} alt="" loading="lazy" decoding="async" onError={() => setCoverFailed(true)} />}
+          {photo && <img className="service-marketplace-cover" src={image} alt="" loading="lazy" decoding="async" onError={() => setCoverFailed(true)} />}
         </button>
+        {/* No photo: the service itself is the flyer, and the button under it opens it. */}
+        {!photo && <div className="flyer-face"><h3 className={provider.service.length > 28 ? "is-long" : undefined}>{provider.service}</h3><CategoryIcon category={provider.category} /></div>}
         {own
           ? <span className="own-listing-label">Your listing</span>
           : <button className={`save-button${isSaved ? " is-saved" : ""}${saving ? " is-saving" : ""}`} type="button" aria-pressed={isSaved} disabled={saving} aria-busy={saving || undefined}
@@ -82,11 +84,11 @@ export function ProviderCard({ provider }: { provider: Entry }) {
       </div>
       <div className="provider-card-body">
         <div className="listing-category-row"><p className="service-category">{provider.category}</p><span className={reviews.count ? "rating" : "rating is-new"}>{reviews.count ? <>★ {reviews.rating}<small> ({reviews.count})</small></> : "New provider"}</span></div>
-        <h3><button type="button" onClick={showProfile}>{provider.service}</button></h3><p className="provider-description">{provider.description}</p>
+        {photo && <h3><button type="button" onClick={showProfile}>{provider.service}</button></h3>}<p className="provider-description">{provider.description}</p>
         <div className="provider-card-person"><button className="provider-profile-trigger" type="button" aria-label={`View ${provider.name}’s provider profile`} onClick={showProfile}><Avatar provider={provider} /></button><span><strong>{provider.name}</strong><small>{provider.verified && <><i className="verified-dot">✓</i> Campus verified · </>}{provider.campus}</small></span></div>
         {detail && <p className="service-delivery-label">{detail}</p>}
-        <div className="provider-card-footer"><span className="price"><small>Price</small>{priceLabel(provider)}</span>
-          {own ? <span className="own-listing-label">Your listing</span> : <span className="card-actions">
+        <div className="provider-card-footer"><span className="price">{priceLabel(provider)}</span>
+          {!own && <span className="card-actions">
             <button type="button" className="icon-button card-message" aria-label={`Message ${provider.name}`} onClick={() => void openWith(provider.id, provider.name)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12 7.7L3 21l1.8-6A8.5 8.5 0 1 1 21 11.5Z" /><path d="M8 11h8" /></svg></button>
             <button type="button" className="button button-small button-primary" onClick={() => openBooking(provider.id, provider.serviceId)}>{provider.priceType === "range" ? "Request a quote" : "Request booking"}</button>
           </span>}
@@ -97,7 +99,7 @@ export function ProviderCard({ provider }: { provider: Entry }) {
 }
 
 function CategoryChip({ category }: { category: string }) {
-  const { category: current, setCategory } = useMarketplace();
+  const { category: current, setCategory } = useDiscovery();
   return (
     <button className={`category-chip ${category === current ? "selected" : ""}`} data-category={category} type="button" aria-pressed={category === current}
       onClick={event => {
@@ -116,7 +118,7 @@ function CategoryChip({ category }: { category: string }) {
 }
 
 export function CategoryStrip({ dialog }: { dialog: React.RefObject<HTMLDialogElement | null> }) {
-  const { category } = useMarketplace();
+  const { category } = useDiscovery();
   const popular = popularCategories.includes(category);
   return (
     <>
@@ -133,7 +135,7 @@ export function CategoryModal({ dialog }: { dialog: React.RefObject<HTMLDialogEl
       onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
       <div className="modal-frame">
         <button className="modal-close" type="button" aria-label="Close categories" onClick={() => dialog.current?.close()}>×</button>
-        <p className="eyebrow">Find your kind of help</p><h2 id="category-modal-title">All categories</h2>
+        <h2 id="category-modal-title">All categories</h2>
         <div id="all-categories" className="all-categories">{["All", ...serviceCategories].map(item => <CategoryChip key={item} category={item} />)}</div>
       </div>
     </dialog>
@@ -145,7 +147,7 @@ const popularSearches = ["Laptop help", "Braids", "Tutoring", "Design", "Lunch"]
 export function SearchSuggestions({ open, onPick, onEscape, container }: {
   open: boolean; onPick(term: string): void; onEscape(): void; container: React.RefObject<HTMLDivElement | null>;
 }) {
-  const { query, suggestions } = useMarketplace();
+  const { query, suggestions } = useDiscovery();
   const search = query.trim();
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const items = [...event.currentTarget.querySelectorAll<HTMLElement>("[data-search-suggestion]")];

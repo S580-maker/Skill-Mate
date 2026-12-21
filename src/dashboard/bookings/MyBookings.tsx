@@ -45,7 +45,7 @@ export function ReviewDialog({ booking, providerName, onClose }: { booking: Book
     <dialog ref={dialog} className="app-modal" id="review-modal" onClose={onClose}>
       <form className="modal-frame" id="review-form" noValidate onSubmit={submit}>
         <button className="modal-close" type="button" aria-label="Close" onClick={close}>×</button>
-        <p className="eyebrow">Help students choose well</p><h2>Leave a review</h2>
+        <h2>Leave a review</h2>
         <p className="modal-description" id="review-description">Share a fair review of your completed booking with {providerName || "this student"}.</p>
         <label>Your rating<select id="review-rating" name="review-rating" defaultValue="5">
           <option value="5">★★★★★ — Great</option><option value="4">★★★★☆ — Good</option><option value="3">★★★☆☆ — Okay</option>
@@ -121,7 +121,7 @@ export function MyBookings() {
 
   return (
     <>
-      <div className="view-heading"><div><p className="eyebrow">YOUR SKILLMATE ACTIVITY</p><h1>Bookings</h1><p>Manage your bookings and requests.</p></div>
+      <div className="view-heading"><div><h1>Bookings</h1><p>Manage your bookings and requests.</p></div>
         <button className="button button-primary" type="button" data-page-link="home" onClick={() => navigate("home")}>Find a service</button></div>
       <div className="booking-directions" role="group" aria-label="Booking direction">
         {(["made", "received"] as Direction[]).map(value => <button key={value} className={direction === value ? "active" : undefined} type="button" aria-pressed={direction === value} onClick={() => setDirection(value)}>
@@ -180,7 +180,7 @@ function SuggestTimeDialog({ bookingId, onClose }: { bookingId: string; onClose(
     <dialog ref={dialog} className="app-modal" id="appointment-proposal-modal" aria-labelledby="appointment-proposal-title" onClose={onClose}>
       <form className="modal-frame" id="appointment-proposal-form" onSubmit={submit}>
         <button className="modal-close" type="button" aria-label="Close" onClick={close}>×</button>
-        <p className="eyebrow">BOOKING SCHEDULE</p><h2 id="appointment-proposal-title">Suggest another time</h2>
+        <h2 id="appointment-proposal-title">Suggest another time</h2>
         <p className="modal-description">The customer must approve this time. The booking stays unconfirmed until they respond.</p>
         <div className="form-row">
           <label>Suggested date<input id="appointment-proposal-date" type="date" required min={localDateInputValue()} value={date} onChange={event => setDate(event.target.value)} /></label>

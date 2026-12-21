@@ -109,7 +109,7 @@ export function Notifications() {
     const set = (read_at: string | null) => (list: Notice[]) => list.map(other => other.id === item.id ? { ...other, read_at } : other);
     void change(item, set(at), set(null), async () => {
       await markRead(client, profile.id, item, at);
-      if (item.kind === "message") void refreshMessages().catch(error => console.error("Chats could not be refreshed.", error));
+      if (item.kind === "message") void refreshMessages();
     }, "Notification marked as read.", "Could not mark this notification as read. Try again.");
   };
   const remove = (item: Notice) => {

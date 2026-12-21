@@ -56,10 +56,25 @@ export function linkReplies(messages: Message[]): Message[] {
   });
 }
 
-// Keeps own messages the server does not know yet (still sending or failed).
-export function retainLocal(current: Message[], refreshed: Message[], ownId: string): Message[] {
+// True when a full newest page shares no message with those on screen, so
+// messages between the two were never loaded.
+export function hasGap(current: Message[], refreshed: Message[]): boolean {
+  const ids = new Set(refreshed.map(message => message.id));
+  const known = current.filter(message => !message.sendStatus);
+  return refreshed.length >= MESSAGE_PAGE_SIZE && known.length > 0 && !known.some(message => ids.has(message.id));
+}
+
+// Adds the newest page to the messages on screen: older pages and unsent
+// messages stay, and a receipt is never lost to a slower read. After a gap only
+// unsent messages stay, so "older" continues from the new page.
+export function mergeMessages(current: Message[], refreshed: Message[]): Message[] {
+  const gap = hasGap(current, refreshed);
   const merged = new Map(refreshed.map(message => [message.id, message]));
-  for (const message of current) if (message.senderId === ownId && !merged.has(message.id)) merged.set(message.id, message);
+  for (const message of current) {
+    const fresh = merged.get(message.id);
+    if (fresh) merged.set(message.id, { ...fresh, readAt: fresh.readAt ?? message.readAt, deliveredAt: fresh.deliveredAt ?? message.deliveredAt });
+    else if (!gap || message.sendStatus) merged.set(message.id, message);
+  }
   return [...merged.values()].sort((left, right) => (Date.parse(left.createdAt) || 0) - (Date.parse(right.createdAt) || 0));
 }
 

@@ -56,7 +56,7 @@ export function Requests() {
       : isOpen(item) && item.campus === profile.university && !blocked.includes(item.requester_id));
   return (
     <>
-      <div className="view-heading"><div><p className="eyebrow">Help starts here</p><h1>Campus requests</h1><p>Tell your campus what you need, or offer your skills to another student.</p></div><button className="button button-primary" id="request-post-open" type="button" onClick={post}>Post a request</button></div>
+      <div className="view-heading"><div><h1>Campus requests</h1><p>Tell your campus what you need, or offer your skills to another student.</p></div><button className="button button-primary" id="request-post-open" type="button" onClick={post}>Post a request</button></div>
       <div className="request-board-toolbar"><label>Show<select id="request-board-filter" value={view} onChange={event => setView(event.target.value as BoardView)}><option value="campus">Open requests on my campus</option><option value="mine">My requests</option><option value="responses">Requests I replied to</option></select></label><button className="subtle-button" id="request-board-refresh" type="button" disabled={refreshing} onClick={() => void refresh()}>Refresh</button></div>
       <p className="growth-feedback" id="request-board-feedback" role="status" aria-live="polite" data-state={refreshFailed ? "error" : "info"}>{refreshing ? "Loading campus requests…" : refreshFailed ? "Campus requests could not load. Try Refresh in a moment."
         : "Requests expire at the end of their chosen day in Ghana time. Keep personal and payment details out of public posts."}</p>

@@ -144,7 +144,6 @@ export function ProviderProfile() {
     <dialog ref={dialog} className="app-modal provider-detail-modal" id="provider-detail-modal" aria-labelledby="provider-detail-title">
       <div className="modal-frame">
         <button className="modal-close" type="button" aria-label="Close" onClick={() => { dialog.current?.close(); onClose(); }}>×</button>
-        <p className="eyebrow">SKILLMATE PROVIDER PROFILE</p>
         <h2 id="provider-detail-title">{selected?.title || provider?.service || "Provider details"}</h2>
         <div id="provider-detail-content" ref={content}>
           {provider && evidence && <>

@@ -34,25 +34,29 @@ export function searchScore(provider: Entry, query: string): number {
   }, 0);
 }
 
-type MarketplaceValue = {
-  load: Load;
-  retry(): void;
-  entries: Entry[];
+// What the student searches and filters by. Kept apart from the marketplace
+// data, so typing re-renders only the search and its results.
+type DiscoveryValue = {
   query: string; setQuery(value: string): void;
   category: string; setCategory(value: string): void;
   // What this tab restored at load, if anything.
   restored: Discovery | null;
   filters: Filters; setFilters(value: Filters | ((current: Filters) => Filters)): void;
-  saved: string[]; savingIds: Set<string>; toggleSaved(providerId: string): void;
-  reviewSummary(provider: Listing): { rating: string; count: number };
-  client: MarketplaceClient | null;
-  campus: string;
   results(target: "marketplace" | "recent" | "saved"): Entry[];
   visible(): Entry[]; recent(): Entry[]; savedList(): Entry[];
   // "Recently added" mode: the sort filter set to newest.
   newestFirst: boolean; setNewestFirst(on: boolean): void;
-  savedCount: number;
   suggestions(): Entry[];
+};
+type MarketplaceValue = {
+  load: Load;
+  retry(): void;
+  entries: Entry[];
+  saved: string[]; savingIds: Set<string>; toggleSaved(providerId: string): void;
+  savedCount: number;
+  reviewSummary(provider: Listing): { rating: string; count: number };
+  client: MarketplaceClient | null;
+  campus: string;
   // Students the user has blocked: hidden from lists, chats and booking.
   blocked: string[];
   // The student's own listings (active and paused), newest first.
@@ -76,6 +80,12 @@ type MarketplaceValue = {
   // A provider's active services, as the profile dialog lists them.
   providerServices(providerId: string): MarketService[];
 };
+const DiscoveryContext = createContext<DiscoveryValue | null>(null);
+export function useDiscovery(): DiscoveryValue {
+  const value = useContext(DiscoveryContext);
+  if (!value) throw new Error("useDiscovery must be used inside <MarketplaceProvider>.");
+  return value;
+}
 const MarketplaceContext = createContext<MarketplaceValue | null>(null);
 export function useMarketplace(): MarketplaceValue {
   const value = useContext(MarketplaceContext);
@@ -84,6 +94,8 @@ export function useMarketplace(): MarketplaceValue {
 }
 
 const EMPTY: string[] = [];
+
+const NO_PORTFOLIO: PortfolioItem[] = [];
 
 export function MarketplaceProvider({ children }: { children: ReactNode }) {
   const { profile, env } = useDashboard();
@@ -104,20 +116,37 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
   const profileRef = useRef(profile);
   profileRef.current = profile;
 
+  // Reads can overlap each other and saves. The newest read wins, a read that
+  // began before a local change is repeated, and hearts still being saved stay.
+  const reads = useRef({ started: 0, applied: 0, changedAt: 0 });
+  const savingHearts = useRef(new Map<string, boolean>());
+  const noteChange = useCallback(() => { reads.current.changedAt = reads.current.started; }, []);
+  const read = useCallback(async (me?: StudentProfile) => {
+    if (!client) throw new Error("Supabase is not available.");
+    for (;;) {
+      const request = ++reads.current.started;
+      const fresh = await loadMarketplace(client, me ?? profileRef.current);
+      if (request < reads.current.applied) return;
+      if (request <= reads.current.changedAt) continue;
+      reads.current.applied = request;
+      const hearts = new Set(fresh.saved);
+      savingHearts.current.forEach((on, id) => { if (on) hearts.add(id); else hearts.delete(id); });
+      setSaved([...hearts]);
+      setLoad({ state: "ready", data: fresh });
+      return;
+    }
+  }, [client]);
+
   useEffect(() => {
     if (!client) { setLoad({ state: "failed" }); return; }
     let current = true;
     setLoad({ state: "loading" });
-    loadMarketplace(client, profileRef.current).then(data => {
-      if (!current) return;
-      setSaved(data.saved);
-      setLoad({ state: "ready", data });
-    }, error => {
+    read().catch(error => {
       console.error("Skill Flex marketplace failed to load.", error);
       if (current) setLoad({ state: "failed" });
     });
     return () => { current = false; };
-  }, [client, profile.id, attempt]);
+  }, [client, profile.id, attempt, read]);
 
   const data = load.state === "ready" ? load.data : null;
   const entries = useMemo(() => data ? expandListings(data.providers, data.services as Parameters<typeof expandListings>[1]) as Entry[] : [], [data]);
@@ -172,19 +201,23 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
     if (!client || !data) return;
     const saving = !savedRef.current.includes(providerId);
     const flip = (on: boolean) => setSaved(list => on ? [...new Set([...list, providerId])] : list.filter(id => id !== providerId));
+    savingHearts.current.set(providerId, saving);
     flip(saving);
     setSavingIds(ids => new Set(ids).add(providerId));
     void run(async () => {
       try {
         await setProviderSaved(client, profile.id, data.services, providerId, saving);
+        savingHearts.current.delete(providerId);
+        noteChange();
       } catch (error) {
+        savingHearts.current.delete(providerId);
         flip(!saving);
         throw error;
       }
       toast(saving ? "Provider saved to your shortlist." : "Provider removed from saved.");
     }, "Could not update your saved providers.", { loadingMessage: saving ? "Saving provider…" : "Updating saved providers…" })
       .finally(() => setSavingIds(ids => { const next = new Set(ids); next.delete(providerId); return next; }));
-  }, [client, data, profile.id, run, savingIds, toast]);
+  }, [client, data, noteChange, profile.id, run, savingIds, toast]);
 
   const newestFirst = filters.sort === "newest";
   const setNewestFirst = useCallback((on: boolean) => {
@@ -193,49 +226,57 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
   const ownServices = useMemo(() => data ? data.services.filter(service => service.providerId === profile.id)
     .sort((left, right) => (Date.parse(right.createdAt) || 0) - (Date.parse(left.createdAt) || 0)) : [], [data, profile.id]);
   const putOwnService = useCallback((service: MarketService) => {
+    noteChange();
     setLoad(current => current.state !== "ready" ? current : { state: "ready", data: { ...current.data,
       services: [service, ...current.data.services.filter(item => item.id !== service.id)] } });
-  }, []);
+  }, [noteChange]);
   const refresh = useCallback(async (me?: StudentProfile) => {
     if (!client) return false;
     try {
-      const fresh = await loadMarketplace(client, me ?? profileRef.current);
-      setSaved(fresh.saved);
-      setLoad({ state: "ready", data: fresh });
+      await read(me);
       return true;
     } catch (error) {
       console.error("Change saved, but account data could not be refreshed.", error);
       toast("Your change was saved. Some details could not refresh; reload to sync them.", "error");
       return false;
     }
-  }, [client, toast]);
+  }, [client, read, toast]);
   const setBlocked = useCallback((update: (ids: string[]) => string[]) => {
+    noteChange();
     setLoad(current => current.state !== "ready" ? current : { state: "ready", data: { ...current.data, blocked: update(current.data.blocked) } });
-  }, []);
+  }, [noteChange]);
   const putOwnSchedule = useCallback((schedule: OwnSchedule | null) => {
+    noteChange();
     setLoad(current => {
       if (current.state !== "ready") return current;
       const scheduled = new Map(current.data.scheduled);
       if (schedule?.is_published) scheduled.set(profile.id, schedule.timezone); else scheduled.delete(profile.id);
       return { state: "ready", data: { ...current.data, ownSchedule: schedule, scheduled } };
     });
-  }, [profile.id]);
-  const ownPortfolio = data?.ownPortfolio ?? [];
+  }, [noteChange, profile.id]);
+  const ownPortfolio = data?.ownPortfolio ?? NO_PORTFOLIO;
   const setOwnPortfolio = useCallback((update: (items: PortfolioItem[]) => PortfolioItem[]) => {
+    noteChange();
     setLoad(current => current.state !== "ready" ? current : { state: "ready", data: { ...current.data, ownPortfolio: update(current.data.ownPortfolio) } });
-  }, []);
+  }, [noteChange]);
   const [profileTarget, setProfileTarget] = useState<{ providerId: string; serviceId?: string } | null>(null);
   const openProfile = useCallback((providerId: string, serviceId?: string) => setProfileTarget({ providerId, serviceId }), []);
   const closeProfile = useCallback(() => setProfileTarget(null), []);
   const providerServices = useCallback((providerId: string) =>
     (data?.services || []).filter(service => service.providerId === providerId && service.active), [data]);
   const savedCount = data ? entries.filter(provider => saved.includes(provider.id) && !data.blocked.includes(provider.id)).length : 0;
-  const value: MarketplaceValue = {
-    load, retry: () => setAttempt(count => count + 1), entries, query, setQuery, category, setCategory,
-    filters, setFilters, restored, saved, savingIds, toggleSaved, reviewSummary, client, campus, results, suggestions,
+  const retry = useCallback(() => setAttempt(count => count + 1), []);
+  const blocked = data?.blocked ?? EMPTY;
+  const value = useMemo<MarketplaceValue>(() => ({
+    load, retry, entries, saved, savingIds, toggleSaved, savedCount, reviewSummary, client, campus, blocked,
+    ownServices, putOwnService, refresh, setBlocked, putOwnSchedule, ownPortfolio, setOwnPortfolio,
+    profileTarget, openProfile, closeProfile, providerServices,
+  }), [load, retry, entries, saved, savingIds, toggleSaved, savedCount, reviewSummary, client, campus, blocked,
+    ownServices, putOwnService, refresh, setBlocked, putOwnSchedule, ownPortfolio, setOwnPortfolio,
+    profileTarget, openProfile, closeProfile, providerServices]);
+  const discovery = useMemo<DiscoveryValue>(() => ({
+    query, setQuery, category, setCategory, filters, setFilters, restored, results, suggestions, newestFirst, setNewestFirst,
     visible: () => results("marketplace"), recent: () => results("recent"), savedList: () => results("saved"),
-    newestFirst, setNewestFirst, savedCount, ownServices, putOwnService, refresh, setBlocked, putOwnSchedule, blocked: data?.blocked ?? EMPTY,
-    ownPortfolio, setOwnPortfolio, profileTarget, openProfile, closeProfile, providerServices,
-  };
-  return <MarketplaceContext.Provider value={value}>{children}</MarketplaceContext.Provider>;
+  }), [query, category, setCategory, filters, restored, results, suggestions, newestFirst, setNewestFirst]);
+  return <MarketplaceContext.Provider value={value}><DiscoveryContext.Provider value={discovery}>{children}</DiscoveryContext.Provider></MarketplaceContext.Provider>;
 }
