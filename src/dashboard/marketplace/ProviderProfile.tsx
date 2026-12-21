@@ -2,12 +2,15 @@
 // education and skills with a private CV link, work samples and reviews.
 // Ported from openProviderProfile and loadProviderCv in provider-profile.js
 // and the #provider-detail-modal click handler in user.js. Booking, messages,
-// offers, reports and group requests move to React in later steps. Request
+// offers, reports and groups use their own dialogs. Request
 // booking hands over to the booking request dialog.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { safeImageUrl } from "../../lib/marketplace-utils";
-import { useActions } from "../actions";
+import { useAccount } from "../account/state";
+import { useGroups } from "../groups/Groups";
 import { useBookingRequest } from "../bookings/BookingRequest";
+import { useMessages } from "../messages/state";
+import { useNegotiation } from "../negotiation/state";
 import { useDashboard } from "../Dashboard";
 import { getCategoryIcon } from "./catalog";
 import type { MarketplaceClient } from "./data";
@@ -82,7 +85,6 @@ function WorkSample({ work, category }: { work: { title: string; description: st
 export function ProviderProfile() {
   const { profile } = useDashboard();
   const { load, entries, client, profileTarget, closeProfile, providerServices, reviewSummary } = useMarketplace();
-  const { showToast } = useActions();
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -112,7 +114,11 @@ export function ProviderProfile() {
   }, [onClose]);
 
   const { openBooking } = useBookingRequest();
-  const later = () => showToast("This opens in a later step of the React dashboard.");
+  const { openWith } = useMessages();
+  const { openOfferForm, discuss } = useNegotiation();
+  const closeForAction = () => { opener.current = null; dialog.current?.close(); closeProfile(); };
+  const { openReport } = useAccount();
+  const { openGroups } = useGroups();
   const jump = (heading: string) => {
     const target = [...(content.current?.querySelectorAll("h3") || [])].find(item => item.textContent === heading);
     if (!target) return;
@@ -158,7 +164,7 @@ export function ProviderProfile() {
               {services.map(service => (
                 <div className="detail-service" key={service.id}><span><strong>{service.title}</strong><small>{service.category} · {priceLabel(service)}</small><small>{detailLabel(service)}</small>
                   {service.providerId !== profile.id && <><small>{negotiationLabel(service)}</small>
-                    {service.negotiationMode !== "fixed" && <span className="detail-negotiation-actions"><button className="button button-small button-outline" type="button" onClick={later}>Make an offer</button><button className="button button-small button-outline" type="button" onClick={later}>Discuss price</button></span>}</>}
+                    {service.negotiationMode !== "fixed" && <span className="detail-negotiation-actions"><button className="button button-small button-outline" type="button" onClick={() => { closeForAction(); openOfferForm({ providerId: service.providerId, serviceId: service.id, action: "initial", description: "Make a formal price offer. The provider must explicitly accept, reject or counter." }); }}>Make an offer</button><button className="button button-small button-outline" type="button" onClick={() => { closeForAction(); void discuss(service.providerId, service.id); }}>Discuss price</button></span>}</>}
                 </span>{service.groups && <span className="detail-group-tag">Group bookings welcome</span>}</div>
               ))}
             </section>
@@ -176,12 +182,12 @@ export function ProviderProfile() {
                 <article className="showcase-review-card" key={review.bookingId}><div className="showcase-review-heading"><span aria-label={`${Number(review.rating)} out of 5 stars`}>{"★".repeat(Number(review.rating))}{"☆".repeat(5 - Number(review.rating))}</span><time>{new Date(review.date).toLocaleDateString(undefined, { month: "short", year: "numeric" })}</time></div><p>{review.text}</p><small>Verified completed booking</small></article>
               )) : <p className="detail-empty">No reviews yet. Completed work can be reviewed by the customer.</p>}</div>
             </section>
-            {services.some(service => service.groups) && <section className="detail-section group-detail-callout"><div><h3>Need help as a group?</h3><p>This provider welcomes group requests.</p></div><button className="button button-outline" type="button" onClick={later}>Book with friends</button></section>}
+            {services.some(service => service.groups) && <section className="detail-section group-detail-callout"><div><h3>Need help as a group?</h3><p>This provider welcomes group requests.</p></div><button className="button button-outline" type="button" onClick={() => { if (!provider) return; closeForAction(); openGroups(provider.id); }}>Book with friends</button></section>}
           </>}
         </div>
         <div className="detail-actions">
-          <button className="button button-outline" id="provider-detail-report" type="button" disabled={!provider} onClick={later}>Report</button>
-          <button className="button button-outline" id="provider-detail-message" type="button" disabled={!provider} onClick={later}>Message</button>
+          <button className="button button-outline" id="provider-detail-report" type="button" disabled={!provider} onClick={() => { if (provider) openReport({ id: provider.id, name: provider.name }); }}>Report</button>
+          <button className="button button-outline" id="provider-detail-message" type="button" disabled={!provider} onClick={() => { if (!provider) return; opener.current = null; dialog.current?.close(); closeProfile(); void openWith(provider.id, provider.name); }}>Message</button>
           <button className="button button-primary" id="provider-detail-book" type="button" disabled={!provider} onClick={() => { if (!profileTarget) return; const { providerId, serviceId } = profileTarget; opener.current = null; dialog.current?.close(); closeProfile(); openBooking(providerId, serviceId); }}>Request booking</button>
         </div>
       </div>

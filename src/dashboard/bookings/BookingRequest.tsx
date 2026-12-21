@@ -4,6 +4,7 @@
 // updateBookingSummary, updateBookingRequestMode, the #booking-form handler
 // in user.js, refreshSlots/appointment in marketplace-growth.js and the
 // booking parts of journey-state.js.
+import { useNegotiation } from "../negotiation/state";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { normalizeNegotiationMode } from "../../lib/service-form-utils";
 import { useActions } from "../actions";
@@ -18,7 +19,6 @@ import { useBookings, type BookingsClient } from "./state";
 // An agreed price from a price negotiation, as messages hands it over.
 export type Agreement = { id: string; providerId: string; serviceId: string; customerId: string; agreedPrice: number; listedPrice: number; agreedScope: string };
 // Hooks the dialog cannot own yet: chat-based quotes and negotiation.
-export type RequestHooks = { discuss(providerId: string, serviceId: string, request?: string): void };
 
 type Target = { providerId: string; serviceId: string; agreement: Agreement | null; context: string; key: string };
 type Slot = { starts_at: string; duration_minutes: number };
@@ -49,7 +49,7 @@ function emptyDraft(): BookingDraft {
   return { date: localDateInputValue(tomorrow), time: "10:00", note: "", location: "", locationType: "", slot: "" };
 }
 
-export function BookingRequestProvider({ children, hooks }: { children: ReactNode; hooks?: RequestHooks }) {
+export function BookingRequestProvider({ children }: { children: ReactNode }) {
   const { profile, env, navigate } = useDashboard();
   const { load, providerServices } = useMarketplace();
   const { refresh, addPending, removePending } = useBookings();
@@ -73,7 +73,9 @@ export function BookingRequestProvider({ children, hooks }: { children: ReactNod
   const timezone = target ? data?.scheduled.get(target.providerId) : undefined;
   const hasSchedule = timezone !== undefined;
 
-  const discuss = hooks?.discuss ?? (() => showToast("This opens in a later step of the React dashboard."));
+  // Quote requests and "Negotiate in chat" open the price discussion.
+  const { discuss: openDiscussion } = useNegotiation();
+  const discuss = (providerId: string, serviceId: string, request?: string) => void openDiscussion(providerId, serviceId, request);
   const openBooking = useCallback((providerId: string, serviceId?: string, offer: Agreement | null = null, context = "") => {
     const list = providerServices(providerId);
     if (!list.length) { showToast("This provider hasn’t listed an active service yet."); return; }

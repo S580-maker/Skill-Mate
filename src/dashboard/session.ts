@@ -42,6 +42,8 @@ export type StudentProfile = {
   id: string; name: string; university: string; course: string; bio: string; email: string; verified: boolean;
   skills: string[]; avatarUrl: string; phoneNumber: string; cvPath: string; cvName: string;
   notifyBookingUpdates: boolean; notifyMessages: boolean; isAdmin: boolean;
+  // False when the database lacks the phone and notification columns.
+  settingsAvailable: boolean;
 };
 
 export type Phase = { progress: number; label: string };
@@ -75,13 +77,13 @@ export async function loadAccountProfile(client: DashboardClient, userId: string
   };
 }
 
-export function toStudentProfile(row: ProfileRow, email = ""): StudentProfile {
+export function toStudentProfile(row: ProfileRow, email = "", settingsAvailable = true): StudentProfile {
   return {
     id: row.id || "", name: row.full_name || "", university: row.university || "", course: row.course || "", bio: row.bio || "", email,
     verified: Boolean(row.campus_verified), skills: row.skills || [], avatarUrl: row.avatar_url || "",
     phoneNumber: row.phone_number || "", cvPath: row.cv_path || "", cvName: row.cv_name || "",
     notifyBookingUpdates: row.notify_booking_updates !== false, notifyMessages: row.notify_messages !== false,
-    isAdmin: row.role === "admin",
+    isAdmin: row.role === "admin", settingsAvailable,
   };
 }
 
@@ -128,7 +130,8 @@ export async function bootDashboard(env: DashboardEnvironment, onPhase: (phase: 
 
   onPhase({ progress: 42, label: "Loading your profile…" });
   const user = data.session.user;
-  const { data: profile, error: profileError } = await loadAccountProfile(client, user.id);
+  const available = { settings: true, showcase: true };
+  const { data: profile, error: profileError } = await loadAccountProfile(client, user.id, available);
   if (profileError) throw profileError;
   if (!profile) throw new Error("Profile not found.");
   // Email sign-up already collected these details; do not ask for them again.
@@ -140,5 +143,5 @@ export async function bootDashboard(env: DashboardEnvironment, onPhase: (phase: 
   }
   if (!profile.onboarding_completed) return { kind: "redirect", to: "onboarding.html" };
   onPhase({ progress: 58, label: "Preparing your workspace…" });
-  return { kind: "ready", user, profile: toStudentProfile(profile, user.email) };
+  return { kind: "ready", user, profile: toStudentProfile(profile, user.email, available.settings) };
 }

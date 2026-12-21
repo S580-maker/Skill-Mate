@@ -7,6 +7,8 @@ import { filterBookings } from "../../lib/marketplace-utils";
 import { useActions } from "../actions";
 import { useDashboard } from "../Dashboard";
 import { useMarketplace } from "../marketplace/state";
+import { useMessages } from "../messages/state";
+import { useNegotiation } from "../negotiation/state";
 import { useBookingRequest } from "./BookingRequest";
 import { BookingCard, type CardActions } from "./BookingCard";
 import { localDateInputValue, parseLocalAppointment, type Booking } from "./data";
@@ -56,9 +58,31 @@ export function ReviewDialog({ booking, providerName, onClose }: { booking: Book
   );
 }
 
+// Message and Open price chat on booking cards; also used by the earnings list.
+export function useChatActions(providerName: (id: string) => string): Pick<CardActions, "message" | "priceChat"> {
+  const { navigate } = useDashboard();
+  const { showToast } = useActions();
+  const { isOwn } = useBookings();
+  const { openWith, setActive } = useMessages();
+  const { negotiations } = useNegotiation();
+  return {
+    priceChat: booking => {
+      const negotiation = negotiations.find(item => item.id === booking.priceNegotiationId);
+      if (!negotiation) { showToast("This price chat is no longer available.", "error"); return; }
+      setActive(negotiation.conversationId);
+      navigate("messages");
+    },
+    message: booking => {
+      const providerView = isOwn(booking);
+      const otherId = providerView ? booking.customerId : booking.providerId;
+      if (!otherId) { showToast("The other student for this booking could not be identified.", "error"); return; }
+      void openWith(otherId, providerView ? booking.customer || "Student" : providerName(booking.providerId), booking.id);
+    },
+  };
+}
+
 export function MyBookings() {
   const { profile, navigate } = useDashboard();
-  const { showToast } = useActions();
   const { load: marketLoad } = useMarketplace();
   const bookings = useBookings();
   const [direction, setDirection] = useState<Direction>("made");
@@ -66,6 +90,17 @@ export function MyBookings() {
   const [reviewing, setReviewing] = useState<Booking | null>(null);
   const [dismissedReviews, setDismissedReviews] = useState("");
   const payment = useRef<PaymentDialogHandle>(null);
+  const { focused, bookings: allBookings, isOwn } = bookings;
+  const handled = useRef<typeof focused>(null);
+  useEffect(() => {
+    const booking = focused && focused !== handled.current && allBookings.find(item => item.id === focused.id);
+    if (!booking) return;
+    handled.current = focused;
+    setDirection(isOwn(booking) ? "received" : "made");
+    setFilter("all");
+    window.setTimeout(() => [...document.querySelectorAll<HTMLElement>("#user-booking-list [data-booking-card-id]")]
+      .find(card => card.dataset.bookingCardId === booking.id)?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
+  }, [focused, allBookings, isOwn]);
 
   const providerName = (id: string) => marketLoad.state === "ready" ? marketLoad.data.providers.find(item => item.id === id)?.name || "" : "";
   const canStartWork = marketLoad.state === "ready" && marketLoad.data.schedulesAvailable;
@@ -75,16 +110,17 @@ export function MyBookings() {
   const reviewKey = bookings.pendingReviews.map(item => item.id).sort().join(",");
   const [suggesting, setSuggesting] = useState("");
   const { rebook } = useBookingRequest();
-  const later = () => showToast("This opens in a later step of the React dashboard.");
+  const chatActions = useChatActions(providerName);
   const actions: CardActions = {
     decide: bookings.setStatus, cancelUnpaid: bookings.cancelUnpaid, cancelUnpaidAsCustomer: bookings.cancelUnpaidAsCustomer,
     pay: booking => void payment.current?.open(booking, providerName(booking.providerId)),
-    checkPayment: bookings.checkPayment, review: setReviewing, later,
+    checkPayment: bookings.checkPayment, review: setReviewing,
     suggestTime: booking => setSuggesting(booking.id), respondTime: bookings.respondTime, rebook,
+    ...chatActions,
   };
 
   return (
-    <section className="view active" id="view-bookings" data-view="bookings">
+    <>
       <div className="view-heading"><div><p className="eyebrow">YOUR SKILLMATE ACTIVITY</p><h1>Bookings</h1><p>Manage your bookings and requests.</p></div>
         <button className="button button-primary" type="button" data-page-link="home" onClick={() => navigate("home")}>Find a service</button></div>
       <div className="booking-directions" role="group" aria-label="Booking direction">
@@ -114,7 +150,7 @@ export function MyBookings() {
       <ReviewDialog booking={reviewing} providerName={reviewing ? providerName(reviewing.providerId) : ""} onClose={() => setReviewing(null)} />
       <PaymentDialog ref={payment} />
       <SuggestTimeDialog bookingId={suggesting} onClose={() => setSuggesting("")} />
-    </section>
+    </>
   );
 }
 

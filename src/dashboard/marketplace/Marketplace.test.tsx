@@ -13,7 +13,7 @@ beforeAll(() => {
   HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
 });
 beforeEach(() => window.history.replaceState(null, "", "/#home"));
-afterEach(() => { cleanup(); document.body.className = ""; });
+afterEach(() => { sessionStorage.clear(); cleanup(); document.body.className = ""; });
 
 // provider_directory: one row per published service, with its provider.
 const row = (provider: string, name: string, university: string, verified: boolean, service: string, title: string, category: string, description: string, price: number, created: string) => ({
@@ -126,6 +126,38 @@ test("filters show on demand and narrow by price; View all sorts newest first", 
   fireEvent.click(page.$("#recent-view-all"));
   expect(page.$("#marketplace-heading").textContent).toBe("Recently Added");
   expect(page.titles()).toEqual(["Maths tutoring", "Laptop repair"]);
+});
+
+test("a reload restores the search, category and filters for this tab", async () => {
+  const first = setup();
+  await settle();
+  expect(first.$("#discovery-resume").hidden).toBe(true);
+  fireEvent.change(first.$("#global-search"), { target: { value: "repair" } });
+  fireEvent.click(first.$("#marketplace-filter-trigger"));
+  fireEvent.change(first.$('[name="max"]'), { target: { value: "500" } });
+  fireEvent.change(first.$('[name="sort"]'), { target: { value: "newest" } });
+  await settle();
+  const titles = first.titles();
+  first.view.unmount();
+
+  const second = setup();
+  await settle();
+  expect(second.$<HTMLInputElement>("#global-search").value).toBe("repair");
+  expect(second.$<HTMLInputElement>('[name="max"]').value).toBe("500");
+  expect(second.$<HTMLSelectElement>('[name="sort"]').value).toBe("newest");
+  expect(second.$("#marketplace-filters").hidden).toBe(false);
+  expect(second.titles()).toEqual(titles);
+  expect(second.$("#discovery-resume").textContent).toBe("Your search and filters were restored for this tab.");
+  fireEvent.click(second.$("[data-clear-filters]"));
+  expect(second.$<HTMLInputElement>('[name="max"]').value).toBe("");
+});
+
+test("damaged saved filters are ignored", async () => {
+  sessionStorage.setItem("skillflex-journey-v1:me:discovery", JSON.stringify({ savedAt: Date.now(), value: { query: "", category: "Nope", filters: { sort: "x", min: "abc", verified: "yes" } } }));
+  const page = setup();
+  await settle();
+  expect(page.$("#discovery-resume").hidden).toBe(true);
+  expect(page.titles()).toHaveLength(2);
 });
 
 test("saving a provider writes once, updates the heart and the Saved page", async () => {

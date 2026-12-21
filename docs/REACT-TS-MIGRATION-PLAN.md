@@ -249,7 +249,56 @@ Step 4b, booking requests and time suggestions (done, not live):
 
 Verified: component tests (request with stable insert, past time refused, failed send keeps the draft with Retry, published slots, suggest and accept a time), typecheck, build and `npm test`.
 
-Next steps, one feature each: messages, earnings and payouts, profile and settings, requests and activity.
+Step 5a, messages (done, not live). `src/dashboard/messages/` holds:
+- `data.ts`: conversations from `conversation_directory`, first pages through `get_conversation_message_pages` (falling back to one query per chat), older pages, the legacy columns fallback, reply linking, and drafts, the outbox and hidden messages in browser storage (legacy `skillmate-` keys are migrated).
+- `state.tsx`: idempotent sends through the saved outbox (Retry, retry on load and on reconnect, duplicate-key check), delivery and read receipts, a live channel for the open chat only (messages, presence, typing) with backoff and fallback polling, older pages, `openWith` and `startWith` (`start_conversation`), the unread badge.
+- `Messages.tsx`: list with search, thread with date rows, grouping, replies, ticks, emoji, context menu (Reply, Copy, Delete for me), long press, new-messages jump.
+- Message on cards, in the profile dialog and on booking cards opens the chat.
+- Not moved yet: the price panel and offer cards in chat (step 5b), Report.
+
+Verified: component tests (list and unread, read receipts, reply send and draft, failed send kept for Retry, outbox restore on load, Delete for me, opening from a card), typecheck, build and `npm test`.
+
+Step 5b, price negotiation (done, not live). `src/dashboard/negotiation/` holds:
+- `state.tsx`: negotiations and offers (with the missing-schema rule from `user.js`), `create_price_negotiation`, `decide_price_offer` (accept, reject, counter; stale offers are reloaded and explained), "Discuss price" and quote requests (`start_conversation` plus a negotiation and a first message).
+- `ChatPrice.tsx`: the chat's price panel (service choice, status, Propose Price or Negotiate New Order, Continue to Booking with the agreement), offer cards with Accept/Reject/Counter in the timeline, and the offer dialog (two-decimal check).
+- Make an offer and Discuss price in the profile dialog, quote requests and "Negotiate in chat" in the booking dialog, and Open price chat on booking cards now work.
+
+Verified: component tests (proposal, decimal check, accept to agreed booking, counter, fixed price), typecheck, build and `npm test`.
+
+Step 6, earnings and payouts (done, not live). `src/dashboard/earnings/` holds:
+- `data.ts`: the `/api/payouts` client (GET state; POST `banks`, `recipient`, `withdraw`, `check`), the withdrawal retry intent in browser storage (same key and reconcile rule as `user.js`: one idempotency key per destination and amount, kept until the server reports a final status), and the status, ledger and balance labels.
+- `Earnings.tsx`: booking results, total and available balance, wallet metrics, Withdraw form (amount checked against the available balance before any request), payout destinations with the bank list filtered by destination type, withdrawal history with Check status, the transaction ledger, completed jobs, and CSV export. The wallet reloads each time Earnings opens, as before.
+- `useChatActions` moved out of `MyBookings` so earnings cards share Message and Open price chat.
+
+Verified: component tests (totals and lists, transfers disabled, bank filter and label, retry key reused after a non-final failure and cleared on success, over-balance refused, Withdraw without a destination, saving a destination, Check status), typecheck, build, `npm test` and the full Vitest suite. Not checked in a browser: the dev page needs a signed-in session and Paystack transfer keys.
+
+Step 7, profile and settings (done, not live):
+- `src/dashboard/settings/`: profile details with photo and CV (a failed save removes the new uploads and restores the previous CV), password, notification preferences, browser push, the seller entry, account closure and the "Add your student details" reminder.
+- `src/dashboard/account/`: private details (student ID, location, open verification request) and the dialogs any section can open: Edit profile, campus verification, safety tips, Report and blocked students. Report works from the provider profile, the chat menu and the safety tips.
+- `src/dashboard/provider/Availability.tsx`: weekly hours, time zone, appointment length and days off.
+- The shell keeps the profile in state (`updateProfile`), so a save shows everywhere without reloading the marketplace from scratch.
+- `src/lib/theme.ts` (and the generated `theme.js`) now handles theme toggles with one delegated click listener, because React renders the toggle after page load.
+- Differences from `user.js`: when a report is saved but the block fails, the dialog closes and says so, instead of asking for the report again. Edit profile does not open until the private details have loaded, because saving writes all of them.
+
+Verified: component tests (save, failed save with CV rollback, CV replacement order, password, notifications, account closure, reminder and editor, campus change, verification cleanup, hours, report, block and unblock), typecheck, build, `npm test`, the full Vitest suite, `test:build`, `test:landing` and `test:ui`. Not checked in a browser: the dev page needs a signed-in session.
+
+Step 8, requests and activity (done, not live):
+- `src/dashboard/requests/`: the campus request board (filters, Refresh, Load more), Post a request, Offer to help, Report, Close (rolled back on failure) and Message student. A failed refresh keeps the last board.
+- Discover shows up to two online requests after the services, and "Post what you need" opens the post dialog.
+- `src/dashboard/activity/Activity.tsx`: My activity. Discover's activity card uses the same counts, so bookings and messages are no longer fixed at 0.
+
+Verified: component tests (board filters, post and failed post, reply, duplicate report, close and rollback, messaging a responder, load failure and paging, featured requests, activity counts), typecheck, build, `npm test`, the full Vitest suite and `test:build`. Not checked in a browser: the dev page needs a signed-in session.
+
+Step 9, support, notifications, groups and a signed-in browser check (done, not live):
+- `src/dashboard/support/`: common questions, support tickets (an uploaded screenshot is deleted when the ticket fails) and contact links.
+- `src/dashboard/notifications/`: the bell badge (refreshed each minute and when the tab returns) and the dialog: open the booking, chat or board, mark as read and delete by button or swipe, with rollback.
+- `src/dashboard/groups/`: "Book with friends": join, leave and start a group.
+- `npm run test:dashboard` (`tests/react-dashboard-browser-check.cjs`): builds the dev entry, serves it with the production CSP and drives it signed in, in headless Chrome. The real Supabase SDK talks to an in-memory server (`tests/support/fake-supabase.cjs`), so database rules, Paystack, push delivery and realtime are not covered.
+- Fixed by that check: My bookings and Messages were invisible, because each wrapped itself in a second `.view` section that the CSS hides.
+
+Step 10, saved search (done, not live): Discover restores the search, category and filters after a reload (`src/dashboard/marketplace/discovery.ts`, same storage as `journey-state.js`) and records the `discover` and `search` journey events. The filter fields are controlled, so "View all" also shows in Sort by.
+
+Before the switch: check the dashboard once against the real Supabase project. Then the switch.
 
 ### Phase 6: admin
 

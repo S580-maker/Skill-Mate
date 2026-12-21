@@ -247,7 +247,15 @@ function useBodyClass(name: string, on: boolean) {
 // What a section needs from the shell: the student, the page's window
 // (Supabase client and helpers), and navigation.
 // setCount updates a navigation badge (open bookings, unread messages).
-export type DashboardContextValue = { profile: StudentProfile; env: ShellWindow; page: Page; navigate: Navigate; setCount(key: keyof Counts, value: number): void };
+export type DashboardContextValue = { profile: StudentProfile; env: ShellWindow; page: Page; navigate: Navigate; setCount(key: keyof Counts, value: number): void;
+  // Applies saved profile changes everywhere and returns the new profile.
+  updateProfile(patch: Partial<StudentProfile>): StudentProfile;
+  // The account feature supplies the campus verification dialog and status to the menu.
+  setVerification(verification: Verification): void;
+  // The notifications feature supplies the bell.
+  setBell(bell: Bell): void };
+export type Bell = { count: number; ringing: boolean; open(): void };
+export type Verification = { waiting: boolean; open(): void };
 const DashboardContext = createContext<DashboardContextValue | null>(null);
 export function useDashboard(): DashboardContextValue {
   const value = useContext(DashboardContext);
@@ -277,8 +285,17 @@ function Avatar({ profile }: { profile: StudentProfile }) {
   );
 }
 
-function Shell({ profile, env, sections, wrapper: Wrapper = Passthrough }: { profile: StudentProfile; env: ShellWindow; sections: Partial<Record<Page, ReactNode>>; wrapper?: SectionWrapper }) {
+function Shell({ profile: loadedProfile, env, sections, wrapper: Wrapper = Passthrough }: { profile: StudentProfile; env: ShellWindow; sections: Partial<Record<Page, ReactNode>>; wrapper?: SectionWrapper }) {
   const { run } = useActions();
+  const [profile, setProfile] = useState(loadedProfile);
+  const latestProfile = useRef(loadedProfile);
+  const updateProfile = useCallback((patch: Partial<StudentProfile>) => {
+    latestProfile.current = { ...latestProfile.current, ...patch };
+    setProfile(latestProfile.current);
+    return latestProfile.current;
+  }, []);
+  const [verification, setVerification] = useState<Verification>();
+  const [bell, setBell] = useState<Bell>();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [counts, setCounts] = useState<Counts>({ bookings: 0, messages: 0 });
@@ -364,12 +381,12 @@ function Shell({ profile, env, sections, wrapper: Wrapper = Passthrough }: { pro
                 <div className={verified ? "campus-card campus-verified" : "campus-card campus-unverified"}>
                   <span className="campus-icon">UG</span>
                   <span><small>{profile.course || "STUDENT ACCOUNT"}</small><strong>{profile.university || "University not set"}</strong></span>
-                  <button className="verified-mark" id="verification-open" type="button" title={verificationTitle} aria-label={verificationTitle}>{verified ? "✓" : "!"}</button>
+                  <button className="verified-mark" id="verification-open" type="button" title={verificationTitle} aria-label={verificationTitle} onClick={() => verification?.open()}>{verified ? "✓" : "!"}</button>
                 </div>
                 {menuLinks.map(link => navLink(link))}
                 <div className="sidebar-bottom">
-                  <button className="trust-mini verification-cta" id="verification-cta" type="button" aria-label="Verify to earn a campus badge" hidden={verified}>
-                    <span className="trust-mini-icon" aria-hidden="true">✓</span><span><strong>Your campus, your community</strong><small>Verify to earn a campus badge</small></span>
+                  <button className="trust-mini verification-cta" id="verification-cta" type="button" aria-label="Verify to earn a campus badge" hidden={verified} onClick={() => verification?.open()}>
+                    <span className="trust-mini-icon" aria-hidden="true">✓</span><span><strong>Your campus, your community</strong><small>{verification?.waiting ? "Verification is waiting for review" : "Verify to earn a campus badge"}</small></span>
                   </button>
                   {bottomLinks.map(link => navLink(link))}
                   <button className="signout-button" id="signout-button" type="button"
@@ -386,13 +403,14 @@ function Shell({ profile, env, sections, wrapper: Wrapper = Passthrough }: { pro
           </div>
           <div className="breadcrumbs" hidden><strong id="breadcrumb-title">{pageTitles[page]}</strong></div>
           <div className="topbar-actions">
-            <button className="icon-button notification-button" id="notifications-button" aria-haspopup="dialog" aria-controls="notifications-modal" type="button" aria-label="Notifications"><BellIcon /></button>
+            <button className={bell?.ringing ? "icon-button notification-button is-ringing" : "icon-button notification-button"} id="notifications-button" aria-haspopup="dialog" aria-controls="notifications-modal" type="button" aria-label={bell?.count ? `Notifications, ${bell.count} unread` : "Notifications"} onClick={() => bell?.open()}><BellIcon />
+              <span className="notification-count" aria-hidden="true" hidden={!bell?.count}>{(bell?.count ?? 0) > 99 ? "99+" : bell?.count}</span></button>
             <a className="student-profile-link" id="student-profile-link" href="#profile-settings" data-page-link="profile-settings" aria-label="Open your profile" onClick={go("profile-settings")}>You</a>
           </div>
         </header>
         <button className="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Close navigation" hidden={!sidebarOpen} onClick={() => closeSidebar(true)}></button>
         <main id="main-content" tabIndex={-1} className="main-content">
-          <DashboardContext.Provider value={{ profile, env, page, navigate, setCount }}>
+          <DashboardContext.Provider value={{ profile, env, page, navigate, setCount, updateProfile, setVerification, setBell }}>
             <div className="page-content">
               <Wrapper>
                 {(Object.keys(pageTitles) as Page[]).map(view => (

@@ -6,10 +6,10 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { popularCategories, safeImageUrl } from "../../lib/marketplace-utils";
 import { deliveryLabels } from "../../lib/service-form-utils";
-import { useActions } from "../actions";
 import { useDashboard } from "../Dashboard";
 import { categoryOutlinePaths, getCategoryIcon, serviceCategories } from "./catalog";
 import { useBookingRequest } from "../bookings/BookingRequest";
+import { useMessages } from "../messages/state";
 import type { MarketplaceClient } from "./data";
 import type { Entry } from "./state";
 import { useMarketplace } from "./state";
@@ -54,19 +54,12 @@ export function Avatar({ provider }: { provider: Entry }) {
   );
 }
 
-// Buttons for messages open features that move to
-// React in later steps; until then they explain that in a toast.
-function useLaterFeature() {
-  const { showToast } = useActions();
-  return () => showToast("This opens in a later step of the React dashboard.");
-}
-
 export function ProviderCard({ provider }: { provider: Entry }) {
   const { profile } = useDashboard();
   const { client, saved, savingIds, toggleSaved, reviewSummary, openProfile } = useMarketplace();
-  const later = useLaterFeature();
   const showProfile = () => openProfile(provider.id, provider.serviceId);
   const { openBooking } = useBookingRequest();
+  const { openWith } = useMessages();
   const [coverFailed, setCoverFailed] = useState(false);
   const own = provider.id === profile.id;
   const isSaved = saved.includes(provider.id);
@@ -94,7 +87,7 @@ export function ProviderCard({ provider }: { provider: Entry }) {
         {detail && <p className="service-delivery-label">{detail}</p>}
         <div className="provider-card-footer"><span className="price"><small>Price</small>{priceLabel(provider)}</span>
           {own ? <span className="own-listing-label">Your listing</span> : <span className="card-actions">
-            <button type="button" className="icon-button card-message" aria-label={`Message ${provider.name}`} onClick={later}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12 7.7L3 21l1.8-6A8.5 8.5 0 1 1 21 11.5Z" /><path d="M8 11h8" /></svg></button>
+            <button type="button" className="icon-button card-message" aria-label={`Message ${provider.name}`} onClick={() => void openWith(provider.id, provider.name)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12 7.7L3 21l1.8-6A8.5 8.5 0 1 1 21 11.5Z" /><path d="M8 11h8" /></svg></button>
             <button type="button" className="button button-small button-primary" onClick={() => openBooking(provider.id, provider.serviceId)}>{provider.priceType === "range" ? "Request a quote" : "Request booking"}</button>
           </span>}
         </div>
@@ -192,8 +185,12 @@ export function SearchSuggestions({ open, onPick, onEscape, container }: {
 }
 
 // Skeleton cards while loading, and the shared failure panel with Retry.
-export function GridState({ variant = "cards" }: { variant?: string }) {
-  const { load, retry } = useMarketplace();
+// Loading skeleton or failure (with Retry) for a list. Defaults to the
+// marketplace data; other features pass their own load state and retry.
+export function GridState({ variant = "cards", load: ownLoad, retry: ownRetry }: { variant?: string; load?: { state: string }; retry?: () => void }) {
+  const market = useMarketplace();
+  const load = ownLoad ?? market.load;
+  const retry = ownRetry ?? market.retry;
   const { env } = useDashboard();
   const failure = useRef<HTMLDivElement>(null);
   useEffect(() => {
