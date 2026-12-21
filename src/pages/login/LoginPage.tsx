@@ -4,6 +4,7 @@ import { OTP_DIGITS, OtpMark, useErrorShake, useOtpDigits, useResendCountdown } 
 import { SubmitButton } from "../../components/SubmitButton";
 import { getResendRetryDelay, maskEmail, requestAuth } from "../../lib/auth-utils";
 import { fallback as universities } from "../../lib/ghana-universities";
+import { Poster } from "./Poster";
 import { friendlyAuthError, isInvalidRefreshTokenError, type AuthMode } from "./auth-errors";
 
 export type { AuthMode } from "./auth-errors";
@@ -57,12 +58,12 @@ const sessionBody = (session: AuthSession) => JSON.stringify({
 
 const modeText = {
   signin: {
-    title: "Welcome back.", intro: "Your campus community is one sign-in away.", submit: "Sign in", busy: "Signing you in…",
-    note: "A space to find help, offer your skills, and get things done.", document: "Sign in | Skill Flex",
+    title: "Sign in", intro: "We’ll email you a 6-digit code to finish signing in.", submit: "Sign in", busy: "Signing you in…",
+    note: "", document: "Sign in | Skill Flex",
   },
   signup: {
     title: "Create your account", intro: "Just the basics. You can add a photo and verify your student status later.", submit: "Create account",
-    busy: "Creating your account…", note: "Use an email address you can access. You may be asked to confirm it.", document: "Create account | Skill Flex",
+    busy: "Creating your account…", note: "Use an email address you can open now. We’ll send a 6-digit code to confirm it.", document: "Create account | Skill Flex",
   },
   recovery: {
     title: "Choose a new password", intro: "Enter a new password for your Skill Flex account.", submit: "Save new password", busy: "Saving your password…",
@@ -73,30 +74,6 @@ const modeText = {
 export function initialAuthMode(search: string): AuthMode {
   const requested = new URLSearchParams(search).get("mode");
   return requested === "signup" || requested === "recovery" ? requested : "signin";
-}
-
-function LoginShowcase() {
-  return (
-    <section className="auth-showcase" aria-label="About Skill Flex">
-      <a className="brand auth-brand" href="index.html">
-        <span className="brand-name">Skill Flex</span>
-      </a>
-      <div className="showcase-copy">
-        <h1>A little help.<br /> A lot of <em>possibility.</em></h1>
-        <p>There is talent all around you. Find a helping hand on campus, or turn your own skills into someone's next big win.</p>
-        <skillflex-illustration name="listings" className="auth-welcome-illustration" loading="eager"><img src="/assets/illustrations/storyset/listings.svg" width="500" height="500" alt="" fetchPriority="high" /></skillflex-illustration>
-        <details className="auth-skills-preview"><summary>Explore skills on your campus</summary>
-          <div className="campus-scene" aria-label="Examples of skills you can find on Skill Flex">
-            <div className="campus-scene-orbit" aria-hidden="true"></div>
-            <article className="campus-skill campus-skill-design"><span className="campus-skill-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m4 17-1 4 4-1L20 7l-3-3L4 17Zm10-10 3 3M4 17l3 3" /></svg></span><div><small>Bring your ideas to life</small><strong>Design &amp; creativity</strong><span>Made by a fellow student</span></div></article>
-            <article className="campus-skill campus-skill-study"><span className="campus-skill-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5C8 2 4 3 2 4v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-2-1-6-2-10 1v16M5 8l4 1m6 0 4-1" /></svg></span><div><small>Make the hard stuff click</small><strong>A study buddy, with skills.</strong><span>Tutoring, tech help &amp; more</span></div></article>
-            <span className="campus-scene-note"><span aria-hidden="true">&#10022;</span> Your next opportunity is closer than you think.</span>
-          </div>
-        </details>
-      </div>
-      <div className="showcase-footer"><span>Find help. Share skills. Grow together.</span><span className="showcase-campus-label"><span aria-hidden="true">&#9679;</span> Your campus, connected.</span></div>
-    </section>
-  );
 }
 
 function GoogleIcon() {
@@ -625,17 +602,18 @@ export function LoginPage({ initialMode = "signin", window: environment }: { ini
 
   return (
     <>
-      <LoginShowcase />
+      <Poster />
       <section className="auth-panel" aria-label="Account access">
-        <div className="auth-access-top"><span>Your campus, connected.</span><details className="auth-about"><summary>How Skill Flex works</summary><p>Find a student offering the skill you need, ask a question or request a booking, and agree on the details together. Payments go directly to your provider.</p></details></div>
+        <div className="auth-access-top"><details className="auth-about"><summary>How Skill Flex works</summary><p>Find a student offering the skill you need, ask a question or request a booking, and agree on the details together. Payments go directly to your provider.</p></details></div>
         <div className="auth-card">
-          <h2 id="auth-title" hidden={inOtp}>{text.title}</h2>
-          <p className="auth-intro" id="auth-intro" hidden={inOtp}>{text.intro}</p>
+          {/* The large tabs already name the form; only recovery has no tabs. */}
+          <h2 id="auth-title" className={recovery ? undefined : "visually-hidden"} hidden={inOtp}>{text.title}</h2>
           <div className="auth-tabs" id="auth-tabs" role="tablist" aria-label="Sign in or create an account" data-mode={signup ? "signup" : "signin"}
             hidden={inOtp || recovery} onKeyDown={onTabKeyDown}>
             {tab("signin", "Sign in", signinTab)}
             {tab("signup", "Create account", signupTab)}
           </div>
+          <p className="auth-intro" id="auth-intro" hidden={inOtp}>{text.intro}</p>
           <form id="auth-form" role="tabpanel" aria-labelledby={recovery ? "auth-title" : signup ? "signup-tab" : "signin-tab"} hidden={inOtp} onSubmit={submitAuth}>
             <label id="name-field" hidden={!signup}>Your name<input id="auth-name" ref={fullName} autoComplete="name" maxLength={80} placeholder="e.g. Alex Morgan" required={signup} disabled={!signup} /></label>
             <label id="university-field" hidden={!signup}>Your university<input id="auth-university" ref={university} autoComplete="organization" list="ghana-university-options" maxLength={120} placeholder="Start typing your university" required={signup} disabled={!signup} /><datalist id="ghana-university-options">{universities.map(name => <option key={name} value={name} />)}</datalist><small className="auth-field-note" id="university-directory-status">Choose a suggestion or type your university name.</small></label>
@@ -666,11 +644,11 @@ export function LoginPage({ initialMode = "signin", window: environment }: { ini
             <button className="auth-text-button auth-otp-back" id="otp-back" type="button" onClick={leaveOtp}>Back to sign in</button>
           </section>
 
-          <div className="auth-social-section" id="auth-social-section" hidden={inOtp || recovery}><p className="auth-divider"><span>or continue with</span></p><div className="auth-social-buttons">
+          <div className="auth-social-section" id="auth-social-section" hidden={inOtp || recovery}><p className="auth-divider"><span>or</span></p><div className="auth-social-buttons">
             <button className="auth-google" id="google-signin" type="button" hidden={recovery} disabled={googleBusy || googleLocked} aria-busy={googleBusy || undefined} onClick={signInWithGoogle}><GoogleIcon /><span>Continue with Google</span></button>
           </div></div>
-          <p className="auth-note" id="auth-note" hidden={inOtp}>{text.note}</p>
-          <p className="auth-footer" hidden={inOtp}><a href="terms.html">Terms</a><span aria-hidden="true"> · </span><a href="privacy.html">Privacy</a><span aria-hidden="true"> · </span><a href="index.html">Back to Skill Flex</a><a className="storyset-credit" href="https://storyset.com">Artwork: Storyset</a></p>
+          <p className="auth-note" id="auth-note" hidden={inOtp || !text.note}>{text.note}</p>
+          <p className="auth-footer" hidden={inOtp}><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="index.html">Back to Skill Flex</a></p>
         </div>
       </section>
     </>
