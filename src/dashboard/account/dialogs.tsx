@@ -54,7 +54,7 @@ export function ProfileDialog({ open, onClose }: DialogProps) {
   const complete = Boolean(details) && identityComplete(profile.name, profile.university, details!.studentIdNumber);
   return (
     <Modal id="profile-modal" open={open} onClose={onClose} onSubmit={submit}>
-      <p className="eyebrow">Your campus profile</p><h2>Edit your profile</h2><p className="modal-description">Help students understand who you are and what you’re good at.</p>
+      <h2>Edit your profile</h2><p className="modal-description">Help students understand who you are and what you’re good at.</p>
       <label>Your name<input id="profile-name" required minLength={2} maxLength={80} defaultValue={profile.name} /></label>
       <label id="profile-university-field">University or campus<input id="profile-university" required maxLength={120} placeholder="Enter your university or campus" defaultValue={profile.university} /></label>
       <label id="profile-student-id-field" hidden={complete}><span>Student ID number <span className="label-hint">(optional)</span></span><input id="profile-student-id" minLength={3} maxLength={80} placeholder="Enter your student ID number" defaultValue={details?.studentIdNumber} /><small>This is stored privately and does not automatically verify student status.</small></label>
@@ -98,7 +98,7 @@ export function VerificationDialog({ open, onClose }: DialogProps) {
 
   return (
     <Modal id="verification-modal" open={open} onClose={onClose} onSubmit={submit}>
-      <p className="eyebrow">Campus community</p><h2>Earn your campus badge</h2><p className="modal-description">Upload a clear photo of your current student ID. An administrator will review it privately, and the photo will be deleted after the review.</p>
+      <h2>Earn your campus badge</h2><p className="modal-description">Upload a clear photo of your current student ID. An administrator will review it privately, and the photo will be deleted after the review.</p>
       <label>University email<input id="verification-email" type="email" required placeholder="you@university.edu" defaultValue={profile.email} /></label>
       <label>Photo of your student ID<input id="verification-photo" type="file" accept="image/jpeg,image/png,image/webp" required /><small>JPG, PNG, or WebP · Max 5 MB. Your ID photo is stored privately, not in the database.</small></label>
       <FeedbackLine id="verification-feedback" className="modal-feedback" value={feedback} />
@@ -112,7 +112,7 @@ export function SafetyDialog({ open, onClose }: DialogProps) {
   const { openReport, openBlocked } = useAccount();
   return (
     <Modal id="safety-modal" open={open} onClose={onClose}>
-      <p className="eyebrow">TRUST &amp; SAFETY</p><h2>Your campus, your community.</h2>
+      <h2>Your campus, your community.</h2>
       <p className="modal-description">Only meet in appropriate public or campus-approved locations. Keep your messages on-platform, agree on prices before work starts, and use booking records if something goes wrong.</p>
       <div className="safety-actions"><button className="safety-action" type="button" onClick={() => openReport()}>Report a concern</button><button className="safety-action" type="button" onClick={openBlocked}>Manage blocked students</button></div>
       <small className="modal-footnote">Reports are visible to the Skill Flex safety team. Blocking also hides the student from your marketplace and messages.</small>
@@ -163,7 +163,7 @@ export function ReportDialog({ open, target, providers, onClose }: DialogProps &
 
   return (
     <Modal id="report-modal" open={open} onClose={onClose} onSubmit={submit}>
-      <p className="eyebrow">Help keep Skill Flex safe</p><h2>Report a concern</h2>
+      <h2>Report a concern</h2>
       <p className="modal-description" id="report-description">{name ? `Share a concern about ${name}. Only the safety team can review your report.` : "Tell us who the report is about and what happened. The safety team will review your report."}</p>
       <label>Student you’re reporting<select id="report-target" value={reported} onChange={event => setReported(event.target.value)}><option value="">Choose a student</option>{students.map(student => <option key={student.id} value={student.id}>{student.name}</option>)}</select></label>
       <label>What’s the issue?<select id="report-reason">{REPORT_REASONS.map(reason => <option key={reason}>{reason}</option>)}</select></label>
@@ -199,7 +199,7 @@ export function BlockedDialog({ open, onClose }: DialogProps) {
 
   return (
     <Modal id="blocked-modal" open={open} onClose={onClose}>
-      <p className="eyebrow">Your safety controls</p><h2>Blocked students</h2><p className="modal-description">Blocked students are hidden from your marketplace and messages. For connected accounts, blocking applies across your devices.</p>
+      <h2>Blocked students</h2><p className="modal-description">Blocked students are hidden from your marketplace and messages. For connected accounts, blocking applies across your devices.</p>
       <div className="blocked-list" id="blocked-list">{blocked.length
         ? blocked.map(id => <div className="blocked-person" key={id}><span>{nameOf(id)}</span><button type="button" className="button button-small button-outline" data-unblock={id} onClick={() => unblock(id)}>Unblock</button></div>)
         : <div className="empty-card"><strong>No blocked students</strong><small>Students you block will be listed here.</small></div>}</div>

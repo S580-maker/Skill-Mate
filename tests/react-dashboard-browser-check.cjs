@@ -119,6 +119,10 @@ async function main() {
       await waitFor(`document.querySelectorAll("#marketplace-grid .provider-card").length===4`, 15000);
       await shows("#marketplace-grid", "Poster for our club");
       await shows(".notification-count", "4");
+      await evaluate(`document.querySelector(".discover-invites").scrollIntoView({block:"end",behavior:"instant"})`);
+      await page.wait(300);
+      await page.screenshot(path.join(shots, "home-invites.png"));
+      await evaluate("scrollTo({top:0,behavior:'instant'})");
     });
     await step("every section fits at 1280, 768, 390 and 320 px, in both themes, without duplicate ids", async () => {
       for (const theme of ["light", "dark"]) {
@@ -132,7 +136,10 @@ async function main() {
             assert.ok(state.overflow <= 1, `${name} at ${width}px overflows by ${state.overflow}px`);
             assert.deepEqual(state.ids, [], `${name} has duplicate ids`);
             assert.ok(state.heading && !state.pending, `${name} is still a placeholder`);
-            if ((width === 1280 && theme === "light") || (width === 390 && theme === "dark")) await page.screenshot(path.join(shots, `${name}-${width}-${theme}.png`));
+            if ((width === 1280 && theme === "light") || (width === 390 && theme === "dark")) {
+              await page.wait(380); // The section fade and the menu marker have finished.
+              await page.screenshot(path.join(shots, `${name}-${width}-${theme}.png`));
+            }
           }
         }
       }

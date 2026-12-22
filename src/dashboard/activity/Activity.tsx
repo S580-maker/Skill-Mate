@@ -31,7 +31,7 @@ export function Activity() {
   const { profile } = useDashboard();
   return (
     <>
-      <div className="view-heading"><div><p className="eyebrow">Campus connections</p><h1>My activity</h1><p>Your bookings, conversations, and account at a glance.</p></div></div>
+      <div className="view-heading"><div><h1>My activity</h1><p>Your bookings, conversations, and account at a glance.</p></div></div>
       <div className="activity-page-layout">
         <section className="activity-card"><h2>Your activity</h2><ActivityCounts /><p className="activity-explanation">Upcoming bookings include pending and confirmed appointments that have not passed.</p></section>
         <section className="activity-card"><h2>Your account</h2><p className="activity-account-name" data-student-full-name="">{profile.name || "Student account"}</p><p data-student-campus="">{profile.university || "Add your campus in Profile & Settings"}</p><p data-student-verification="">{profile.verified ? "Campus verified" : "Campus verification is available in your account menu."}</p>

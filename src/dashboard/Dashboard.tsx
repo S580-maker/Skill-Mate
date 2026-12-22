@@ -235,6 +235,25 @@ function useMobileNavVisibility(sidebarOpen: boolean) {
   return hidden;
 }
 
+// Places the marker under the open section's link; CSS slides it there. A badge
+// or font that changes a link's width moves it too.
+function useNavMarker(nav: React.RefObject<HTMLElement | null>, page: Page) {
+  useLayoutEffect(() => {
+    const element = nav.current;
+    if (!element) return;
+    const place = () => {
+      const link = element.querySelector<HTMLElement>(".nav-link.active");
+      if (link) element.style.setProperty("--marker-x", `${link.offsetLeft}px`);
+      element.style.setProperty("--marker-w", String(link?.offsetWidth ?? 0));
+    };
+    place();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(place);
+    element.querySelectorAll(".nav-link").forEach(link => observer.observe(link));
+    return () => observer.disconnect();
+  }, [nav, page]);
+}
+
 function useBodyClass(name: string, on: boolean) {
   useLayoutEffect(() => {
     document.body.classList.toggle(name, on);
@@ -315,6 +334,8 @@ function Shell({ profile: loadedProfile, env, sections, wrapper: Wrapper = Passt
     closeSidebar(Boolean(sidebar.current?.classList.contains("open") && sidebar.current.contains(document.activeElement)));
   });
   const mobileNavHidden = useMobileNavVisibility(sidebarOpen);
+  const sideNav = useRef<HTMLElement>(null);
+  useNavMarker(sideNav, page);
   const context = useMemo<DashboardContextValue>(() => ({ profile, env, page, navigate, setCount, updateProfile, setVerification, setBell }), [profile, env, page, navigate, setCount, updateProfile]);
   useBodyClass("sidebar-open", sidebarOpen);
 
@@ -370,7 +391,7 @@ function Shell({ profile: loadedProfile, env, sections, wrapper: Wrapper = Passt
           <button ref={menuToggle} className="icon-button menu-toggle" id="menu-toggle" type="button" aria-label={sidebarOpen ? "Close navigation" : "Open navigation"}
             aria-expanded={sidebarOpen} aria-controls="sidebar" onClick={() => setSidebarOpen(open => !open)}><MenuIcon /></button>
           <div ref={sidebar} className={sidebarOpen ? "sidebar open" : "sidebar"} id="sidebar" onKeyDown={trapFocus}>
-            <nav className="side-nav" aria-label="Student navigation">
+            <nav ref={sideNav} className="side-nav" aria-label="Student navigation">
               {sideLinks.map(link => navLink(link,
                 link[0] === "bookings" ? <span className="nav-count" id="booking-count">{counts.bookings}</span>
                   : link[0] === "messages" ? <span className={counts.messages > 0 ? "nav-count nav-count-soft has-unread" : "nav-count nav-count-soft"} id="message-count">{counts.messages}</span>

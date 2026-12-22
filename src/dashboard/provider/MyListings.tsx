@@ -115,7 +115,7 @@ export function MyListings() {
 
   return (
     <>
-      <div className="view-heading"><div><p className="eyebrow">Your skills, your business</p><h1>My listings</h1><p>Manage the work you offer to your campus community.</p></div>
+      <div className="view-heading"><div><h1>My listings</h1><p>Manage the work you offer to your campus community.</p></div>
         <button className="button button-primary" type="button" data-open="service-modal" disabled={!data} onClick={add}>＋ Add a service</button></div>
       <div className="provider-summary">
         <div className="provider-stat"><span>Active listings</span><strong id="active-listings-count">{ownServices.filter(service => service.active).length}</strong><small>Services visible to students</small></div>

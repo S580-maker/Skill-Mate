@@ -298,6 +298,8 @@ Step 9, support, notifications, groups and a signed-in browser check (done, not 
 
 Step 10, saved search (done, not live): Discover restores the search, category and filters after a reload (`src/dashboard/marketplace/discovery.ts`, same storage as `journey-state.js`) and records the `discover` and `search` journey events. The filter fields are controlled, so "View all" also shows in Sort by.
 
+Dashboard redesign (branch `dashboard-redesign`, not live): `src/dashboard/redesign.css` holds the new look. `src/dashboard/styles.css` puts the shared stylesheets in the `base` cascade layer, so `redesign.css` overrides them and `index.html` is unaffected. It matches the landing and login noticeboard (navy, sky, mint). Services without a cover photo show as pinned papers, coloured by `categoryPaper()`. When the page switches, preload `space-grotesk-latin-variable.woff2` in its HTML.
+
 Before the switch: check the dashboard once against the real Supabase project. Then the switch.
 
 ### Phase 6: admin

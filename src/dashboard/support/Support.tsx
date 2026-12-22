@@ -91,7 +91,7 @@ export function Support() {
   const { emails, whatsApp } = supportContacts((env as { SKILLFLEX_SUPABASE_CONFIG?: ContactConfig }).SKILLFLEX_SUPABASE_CONFIG || {});
   return (
     <>
-      <div className="view-heading"><div><p className="eyebrow">We’re here to help</p><h1>Help &amp; support</h1><p>Answers to common questions and a direct line to our team.</p></div></div>
+      <div className="view-heading"><div><h1>Help &amp; support</h1><p>Answers to common questions and a direct line to our team.</p></div></div>
       <section className="panel support-section">
         <div className="panel-heading"><div><h2>Frequently asked questions</h2><p>Quick answers about using Skill Flex.</p></div></div>
         <div className="support-faq">{QUESTIONS.map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</div>

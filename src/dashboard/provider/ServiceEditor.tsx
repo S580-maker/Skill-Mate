@@ -302,7 +302,7 @@ export const ServiceEditor = forwardRef<ServiceEditorHandle, { onSaved?(pending:
       onClick={event => { if (event.target === dialog.current) close(); }}>
       <form className="modal-frame service-editor-form" id="service-form" noValidate aria-busy={busy} onSubmit={submit}>
         <header className="service-editor-header">
-          <div><p className="eyebrow">Your skill. Someone’s solution.</p><h2 id="service-modal-title">{existing ? "Edit your service" : "Add a service"}</h2></div>
+          <div><h2 id="service-modal-title">{existing ? "Edit your service" : "Add a service"}</h2></div>
           <button className="modal-close" type="button" data-close aria-label="Close service editor" disabled={busy} onClick={close}>&times;</button>
           <p id="service-modal-description">Give students a clear picture of what you offer.</p>
           <p className="service-editor-step" id="service-editor-step">{reviewing ? "2 of 2 · Review your listing" : "1 of 2 · Service details"}</p>

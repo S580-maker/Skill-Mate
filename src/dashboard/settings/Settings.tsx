@@ -41,7 +41,7 @@ export function Settings() {
   const go = (page: string) => (event: MouseEvent) => { event.preventDefault(); navigate(page, { focusHeading: true }); };
   return (
     <>
-      <div className="view-heading"><div><p className="eyebrow">Your account</p><h1>Profile &amp; settings</h1><p>Manage your public profile and account preferences.</p></div></div>
+      <div className="view-heading"><div><h1>Profile &amp; settings</h1><p>Manage your public profile and account preferences.</p></div></div>
       <nav className="profile-shortcuts" aria-label="Your shortcuts"><button type="button" data-page-link="saved" onClick={go("saved")}><span aria-hidden="true">♡</span> Saved providers</button><button type="button" data-page-link="help-support" onClick={go("help-support")}><span aria-hidden="true">?</span> Help &amp; support</button></nav>
       <div id="profile-completeness-root"><ProfileCompleteness /></div>
       <ProfileDetailsForm />
@@ -228,7 +228,7 @@ function SellerEntry() {
   const { createService } = useAccount();
   const seller = ownServices.length > 0;
   return (
-    <section className="seller-entry panel"><div><p className="eyebrow">Put your skills to work</p><h2 id="seller-entry-title">{seller ? "Your skills, your business." : "Good at something?"}</h2><p id="seller-entry-description">{seller ? "Manage your listings, requests and completed jobs." : "Create a listing and help someone on campus."}</p></div>
+    <section className="seller-entry panel"><div><h2 id="seller-entry-title">{seller ? "Your skills, your business." : "Good at something?"}</h2><p id="seller-entry-description">{seller ? "Manage your listings, requests and completed jobs." : "Create a listing and help someone on campus."}</p></div>
       <button className="button button-primary" id="mode-switch" type="button" onClick={() => seller ? navigate("provider", { focusHeading: true }) : createService()}><span id="mode-switch-label">{seller ? "Manage my services" : "Offer a service"}</span></button>
       <button className="subtle-button" type="button" data-page-link="earnings" hidden={!seller} onClick={() => navigate("earnings", { focusHeading: true })}>Estimated earnings</button></section>
   );
@@ -264,7 +264,7 @@ function DeleteAccount() {
       <button className="button button-danger" id="delete-account-open" type="button" disabled={!available} onClick={() => { setFeedback(null); setOpen(true); }}>Delete my account</button>
       <p id="account-delete-availability" role="status" hidden={available}>Account closure is temporarily unavailable. Contact the site administrator for assistance.</p>
       <Modal id="delete-account-modal" open={open} onClose={() => setOpen(false)} onSubmit={submit}>
-        <p className="eyebrow">Permanent account closure</p><h2>Delete your account?</h2><p className="modal-description">Your profile will be anonymized, listings deactivated, and your sign-in disabled. Your booking and safety history will be kept without your profile details. This cannot be undone.</p>
+        <h2>Delete your account?</h2><p className="modal-description">Your profile will be anonymized, listings deactivated, and your sign-in disabled. Your booking and safety history will be kept without your profile details. This cannot be undone.</p>
         <label>Type DELETE to confirm<input id="delete-account-confirmation" required autoComplete="off" /></label>
         <FeedbackLine id="delete-account-feedback" className="modal-feedback" value={feedback} />
         <button className="button button-danger modal-submit" id="delete-account-submit" type="submit" disabled={saving} aria-busy={saving || undefined}>{saving ? "Closing account…" : "Permanently delete account"}</button>

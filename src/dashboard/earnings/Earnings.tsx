@@ -230,18 +230,18 @@ export function Earnings() {
 
   return (
     <>
-      <div className="view-heading"><div><p className="eyebrow">YOUR SIDE HUSTLE</p><h1>Estimated earnings</h1><p>Customer-verified Paystack payments become available for withdrawal.</p></div>
+      <div className="view-heading"><div><h1>Estimated earnings</h1><p>Customer-verified Paystack payments become available for withdrawal.</p></div>
         <button className="button button-outline" id="earnings-export" type="button" onClick={exportJobs}>Export completed jobs</button></div>
       <div id="growth-metrics" className="growth-metrics" aria-label="Your booking results">
         {([[stats.requests, "Requests received"], [stats.confirmed, "Confirmed or finished"], [stats.completed, "Completed jobs"], [stats.repeatCustomers, "Repeat customers"]] as const)
           .map(([value, label]) => <article key={label}><strong>{value}</strong><span>{label}</span></article>)}
       </div>
       <div className="earnings-summary-grid">
-        <article className="earnings-hero earnings-total-card"><div><span>TOTAL EARNINGS · PAID COMPLETIONS</span>
+        <article className="earnings-hero earnings-total-card"><div><span>Total earnings from paid jobs</span>
           <strong id="earnings-total">{wallet ? money(Number(wallet.earnedMinor || 0) + pendingMinor) : "Loading…"}</strong>
           <small id="earnings-pending">{pendingMinor ? `${money(pendingMinor)} is waiting for customer completion verification.` : wallet ? "Verified earnings from customer-approved completed work." : "Loading your pending earnings…"}</small>
-        </div><span className="earnings-illustration">GH₵</span></article>
-        <article className="earnings-hero earnings-available-card"><div><span>AVAILABLE BALANCE</span>
+        </div></article>
+        <article className="earnings-hero earnings-available-card"><div><span>Available balance</span>
           <strong id="earnings-available">{wallet ? money(balance) : "Loading…"}</strong>
           <small id="earnings-available-note">{availableNote(wallet)}</small>
           <button className="button button-primary" id="payout-withdraw-open" type="button" disabled={available <= 0 || !transfers} onClick={openWithdraw}>Withdraw</button>
@@ -255,7 +255,7 @@ export function Earnings() {
               max={(available / 100).toFixed(2)} disabled={amountDisabled || inFlight} value={amount} onChange={event => setAmount(event.target.value)} /></label>
             <button className="button button-primary" id="payout-withdraw-submit" type="submit" disabled={inFlight || amountDisabled || !recipients.length} aria-busy={inFlight || undefined}>Confirm withdrawal</button>
           </form>
-        </div><span className="earnings-illustration">GH₵</span></article>
+        </div></article>
       </div>
       <div className="payout-wallet-metrics" aria-label="Virtual wallet balances">
         <article><span>Pending verification</span><strong id="wallet-pending">{money(wallet?.pendingMinor)}</strong></article>

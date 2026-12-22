@@ -1,11 +1,13 @@
-/* The dashboard stylesheets, in index.html order (see src/pages/<page>/styles.css). */
+/* The dashboard stylesheets, in index.html order (see src/pages/<page>/styles.css),
+   in one layer that redesign.css overrides. */
 @import "/landing-fonts.css";
-@import "/user.css";
-@import "/app-refresh.css";
-@import "/marketplace-growth.css";
-@import "/student-gold.css";
-@import "/marketplace-redesign.css";
-@import "/illustrations.css";
-@import "/brand-colors.css";
-@import "/skeleton.css";
-@import "/typography.css";
+@import "/user.css" layer(base);
+@import "/app-refresh.css" layer(base);
+@import "/marketplace-growth.css" layer(base);
+@import "/student-gold.css" layer(base);
+@import "/marketplace-redesign.css" layer(base);
+@import "/illustrations.css" layer(base);
+@import "/brand-colors.css" layer(base);
+@import "/skeleton.css" layer(base);
+@import "/typography.css" layer(base);
+@import "./redesign.css";

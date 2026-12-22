@@ -43,10 +43,10 @@ export function Messages({ extras: given }: { extras?: ChatExtras }) {
 
   return (
     <>
-      <div className="view-heading messages-page-heading"><div><p className="eyebrow">Keep it on campus</p><h1>Messages</h1><p>Coordinate with students and service providers.</p></div></div>
+      <div className="view-heading messages-page-heading"><div><h1>Messages</h1><p>Coordinate with students and service providers.</p></div></div>
       <div className="messages-layout" id="messages-layout" data-chat-open={active ? "true" : undefined}>
         <aside className="conversation-sidebar" aria-label="Conversations">
-          <div className="conversation-sidebar-heading"><div><p className="eyebrow">INBOX</p><h2>Conversations</h2></div></div>
+          <div className="conversation-sidebar-heading"><div><h2>Conversations</h2></div></div>
           <label className="conversation-search"><span aria-hidden="true">⌕</span><input id="conversation-search" type="search" placeholder="Search chats" aria-label="Search conversations" value={search} onChange={event => setSearch(event.target.value)} /></label>
           <div className="conversation-list" id="conversation-list">
             {messages.load.state !== "ready" ? <GridState variant="conversations" load={messages.load} retry={() => void messages.refresh()} />

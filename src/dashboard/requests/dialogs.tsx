@@ -55,7 +55,7 @@ export function PostDialog({ open, onClose, onSaved }: { open: boolean; onClose(
         p_delivery: value("request-delivery"), p_deadline: value("request-deadline"),
       });
     }}>
-      <p className="eyebrow">Ask your campus</p><h2>What do you need?</h2>
+      <h2>What do you need?</h2>
       <label>Request title<input id="request-title" required minLength={5} maxLength={100} placeholder="A poster for our club event" /></label>
       <label>Category<select id="request-category" required>{serviceCategories.map(category => <option key={category}>{category}</option>)}</select></label>
       <label>Describe the task<textarea id="request-description" required minLength={20} maxLength={2000} rows={4} placeholder="Include the work you need and what a good result looks like. Keep personal contact and payment details out of your post."></textarea></label>
