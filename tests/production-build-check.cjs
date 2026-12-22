@@ -39,7 +39,7 @@ const { start } = require('./support/loading-harness.cjs');
     }
     // React pages and every Vite bundle must be served, not only present on disk.
     const types = { '.js': 'javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
-    for (const page of require('../scripts/react-pages.cjs').listReactPages()) {
+    for (const page of require('../scripts/react-pages.cjs').listReactPages().filter(name => name !== 'admin.html')) {
       const response = await fetch(`${base}/${page}`);
       assert.equal(response.status, 200, `${page} is served`);
       const html = await response.text();
@@ -58,7 +58,7 @@ const { start } = require('./support/loading-harness.cjs');
       assert.equal(response.status, 200, `/react-assets/${file} is served`);
       assert.match(response.headers.get('content-type') || '', new RegExp(types[path.extname(file)] || '.'), `/react-assets/${file} has its content type`);
     }
-    for (const file of ['server.js','package.json','api','build-report.json','content-security-policy.json']) assert.equal(fs.existsSync(path.join(dist,'public',file)),false, `${file} cannot be published statically`);
+    for (const file of ['admin.html','server.js','package.json','api','build-report.json','content-security-policy.json']) assert.equal(fs.existsSync(path.join(dist,'public',file)),false, `${file} cannot be published statically`);
     const vercel = require('../vercel.json');
     assert.equal(vercel.outputDirectory,'dist/public');
     assert.equal(vercel.functions['api/admin.js'].includeFiles,'dist/api/_lib/admin.html');
@@ -84,7 +84,9 @@ const { start } = require('./support/loading-harness.cjs');
       const options = {redirect:'manual',headers:{cookie:`skillflex_session=${accessToken}`,'x-vercel-forwarded-for':'127.0.0.1'}};
       const adminResponse = await realFetch(route,options);
       assert.equal(adminResponse.status,200);
-      assert.ok((await adminResponse.text()).includes(report.pages.find(page=>page.file==='api/_lib/admin.html').bundle));
+      const adminHtml = await adminResponse.text();
+      assert.match(adminHtml, /<script type="module" crossorigin src="\/react-assets\/admin-/);
+      assert.match(adminHtml, /<div id="admin-root"><div class="auth-screen/, 'only the access gate is prerendered');
       assert.equal(adminResponse.headers.get('cache-control'),'private, no-store');
       role = 'student';
       assert.equal((await realFetch(route,options)).status,302);

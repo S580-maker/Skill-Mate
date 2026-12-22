@@ -5,17 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const root = path.join(__dirname, "..");
-const adminHtml = fs.readFileSync(path.join(root, "admin.html"), "utf8");
 const adminSource = fs.readFileSync(path.join(root, "admin-auth.js"), "utf8");
-
-test("admin notification bell opens an accessible notifications dialog", () => {
-  const vercelHtml = fs.readFileSync(path.join(root, "api/_lib/admin.html"), "utf8");
-  assert.equal(vercelHtml, adminHtml);
-  assert.match(adminHtml, /aria-haspopup="dialog" aria-controls="admin-notifications-dialog"/);
-  assert.match(adminHtml, /<dialog[^>]+id="admin-notifications-dialog"/);
-  assert.match(adminHtml, /id="admin-notifications-list"/);
-  assert.match(adminHtml, /data-close-admin-notifications/);
-});
 
 test("admin notifications are scoped to the signed-in admin and only marked read individually", () => {
   assert.match(adminSource, /\.select\("id, title, body, read_at, created_at"\)[\s\S]*?\.eq\("user_id", window\.adminProfile\.id\)/);

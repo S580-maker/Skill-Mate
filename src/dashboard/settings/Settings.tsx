@@ -7,6 +7,7 @@ import { FeedbackLine, Modal, type Feedback } from "../account/Modal";
 import { useAccount } from "../account/state";
 import { useActions } from "../actions";
 import { useDashboard } from "../Dashboard";
+import { initialsFor } from "../initials";
 import { useMarketplace } from "../marketplace/state";
 import { loadAccountProfile } from "../session";
 import { ProfileCompleteness } from "./ProfileCompleteness";
@@ -115,7 +116,7 @@ function ProfileDetailsForm() {
     <form className="settings-form" id="account-profile-form" ref={form} onSubmit={submit}>
       <section className="panel settings-section">
         <div className="panel-heading"><div><h2>Profile details</h2><p>These details help students recognize you on campus.</p></div></div>
-        <div className="settings-avatar-row"><img id="settings-avatar-preview" className="settings-avatar" alt="" src={preview || profile.avatarUrl || undefined} /><label className="button button-outline settings-upload-label" htmlFor="settings-avatar-file">Choose profile photo</label><input id="settings-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} /><small>Choose a JPG, PNG or WebP up to 5 MB, then select Save profile to upload it.</small></div>
+        <div className="settings-avatar-row">{preview || profile.avatarUrl ? <img id="settings-avatar-preview" className="settings-avatar" alt="" src={preview || profile.avatarUrl} /> : <span className="settings-avatar" aria-hidden="true">{initialsFor(profile.name)}</span>}<label className="button button-outline settings-upload-label" htmlFor="settings-avatar-file">Choose profile photo</label><input id="settings-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} /><small>Choose a JPG, PNG or WebP up to 5 MB, then select Save profile to upload it.</small></div>
         <label>Full name<input id="settings-full-name" required minLength={2} maxLength={80} autoComplete="name" defaultValue={profile.name} /></label>
         <label>Email address<input id="settings-email" type="email" readOnly aria-readonly="true" value={profile.email} /></label>
         <label>Campus or university<input id="settings-university" required minLength={2} maxLength={120} defaultValue={profile.university} /></label>

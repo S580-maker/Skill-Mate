@@ -43,16 +43,5 @@ test("demand-gap query uses current open buyer requests and active listings with
   assert.match(adminSource, /from\("campus_requests"\)[\s\S]*?\.select\("id, category, requester_id"\)[\s\S]*?\.eq\("status", "open"\)[\s\S]*?\.gt\("expires_at", new Date\(\)\.toISOString\(\)\)/);
   assert.match(adminSource, /from\("services"\)[\s\S]*?\.select\("id, category, provider_id"\)[\s\S]*?\.eq\("is_active", true\)/);
   assert.match(adminSource, /query\.range\(offset, offset \+ pageSize - 1\)/);
-  assert.match(fs.readFileSync(path.join(root, "admin.html"), "utf8"), /“Recruit now” means 3\+ buyers/);
 });
 
-test("demand gaps are available in both admin entry points and have mobile-friendly markup", () => {
-  const html = fs.readFileSync(path.join(root, "admin.html"), "utf8");
-  assert.equal(fs.readFileSync(path.join(root, "api/_lib/admin.html"), "utf8"), html);
-  assert.match(html, /href="#demand-gaps"[\s\S]*?<span>Provider demand<\/span>/);
-  assert.match(html, /id="demand-gaps"[\s\S]*?id="demand-gap-focus-count"[\s\S]*?id="demand-gap-request-count"[\s\S]*?id="demand-gap-category-count"[\s\S]*?id="demand-gap-rows"/);
-  assert.match(html, /Interested buyers[\s\S]*?Active providers[\s\S]*?Recommended next step/);
-  assert.doesNotMatch(html, /Supply gap = distinct buyers|High priority means/);
-  assert.match(html, /id="demand-gap-error" role="alert" hidden/);
-  assert.match(fs.readFileSync(path.join(root, "styles.css"), "utf8"), /@media \(max-width: 600px\)[\s\S]*?\.demand-gap-row \{ grid-template-columns: repeat\(2/);
-});

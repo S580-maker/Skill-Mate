@@ -4,7 +4,7 @@ import { OTP_DIGITS, OtpMark, useErrorShake, useOtpDigits, useResendCountdown } 
 import { SubmitButton } from "../../components/SubmitButton";
 import { getResendRetryDelay, maskEmail, requestAuth } from "../../lib/auth-utils";
 import { fallback as universities } from "../../lib/ghana-universities";
-import { Poster } from "./Poster";
+import { Showcase } from "./Showcase";
 import { friendlyAuthError, isInvalidRefreshTokenError, type AuthMode } from "./auth-errors";
 
 export type { AuthMode } from "./auth-errors";
@@ -58,7 +58,7 @@ const sessionBody = (session: AuthSession) => JSON.stringify({
 
 const modeText = {
   signin: {
-    title: "Sign in", intro: "We’ll email you a 6-digit code to finish signing in.", submit: "Sign in", busy: "Signing you in…",
+    title: "Welcome back.", intro: "We’ll email you a 6-digit code to finish signing in.", submit: "Sign in", busy: "Signing you in…",
     note: "", document: "Sign in | Skill Flex",
   },
   signup: {
@@ -602,18 +602,17 @@ export function LoginPage({ initialMode = "signin", window: environment }: { ini
 
   return (
     <>
-      <Poster />
+      <Showcase />
       <section className="auth-panel" aria-label="Account access">
         <div className="auth-access-top"><details className="auth-about"><summary>How Skill Flex works</summary><p>Find a student offering the skill you need, ask a question or request a booking, and agree on the details together. Payments go directly to your provider.</p></details></div>
         <div className="auth-card">
-          {/* The large tabs already name the form; only recovery has no tabs. */}
-          <h2 id="auth-title" className={recovery ? undefined : "visually-hidden"} hidden={inOtp}>{text.title}</h2>
+          <h2 id="auth-title" hidden={inOtp}>{text.title}</h2>
+          <p className="auth-intro" id="auth-intro" hidden={inOtp}>{text.intro}</p>
           <div className="auth-tabs" id="auth-tabs" role="tablist" aria-label="Sign in or create an account" data-mode={signup ? "signup" : "signin"}
             hidden={inOtp || recovery} onKeyDown={onTabKeyDown}>
             {tab("signin", "Sign in", signinTab)}
             {tab("signup", "Create account", signupTab)}
           </div>
-          <p className="auth-intro" id="auth-intro" hidden={inOtp}>{text.intro}</p>
           <form id="auth-form" role="tabpanel" aria-labelledby={recovery ? "auth-title" : signup ? "signup-tab" : "signin-tab"} hidden={inOtp} onSubmit={submitAuth}>
             <label id="name-field" hidden={!signup}>Your name<input id="auth-name" ref={fullName} autoComplete="name" maxLength={80} placeholder="e.g. Alex Morgan" required={signup} disabled={!signup} /></label>
             <label id="university-field" hidden={!signup}>Your university<input id="auth-university" ref={university} autoComplete="organization" list="ghana-university-options" maxLength={120} placeholder="Start typing your university" required={signup} disabled={!signup} /><datalist id="ghana-university-options">{universities.map(name => <option key={name} value={name} />)}</datalist><small className="auth-field-note" id="university-directory-status">Choose a suggestion or type your university name.</small></label>
@@ -644,11 +643,11 @@ export function LoginPage({ initialMode = "signin", window: environment }: { ini
             <button className="auth-text-button auth-otp-back" id="otp-back" type="button" onClick={leaveOtp}>Back to sign in</button>
           </section>
 
-          <div className="auth-social-section" id="auth-social-section" hidden={inOtp || recovery}><p className="auth-divider"><span>or</span></p><div className="auth-social-buttons">
+          <div className="auth-social-section" id="auth-social-section" hidden={inOtp || recovery}><p className="auth-divider"><span>or continue with</span></p><div className="auth-social-buttons">
             <button className="auth-google" id="google-signin" type="button" hidden={recovery} disabled={googleBusy || googleLocked} aria-busy={googleBusy || undefined} onClick={signInWithGoogle}><GoogleIcon /><span>Continue with Google</span></button>
           </div></div>
           <p className="auth-note" id="auth-note" hidden={inOtp || !text.note}>{text.note}</p>
-          <p className="auth-footer" hidden={inOtp}><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="index.html">Back to Skill Flex</a></p>
+          <p className="auth-footer" hidden={inOtp}><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="index.html">Back to Skill Flex</a><a className="storyset-credit" href="https://storyset.com">Artwork: Storyset</a></p>
         </div>
       </section>
     </>

@@ -1,0 +1,19 @@
+/* admin.html: its stylesheets, in cascade order. */
+@import "/landing-fonts.css";
+@import "/styles.css";
+@import "/admin-gold.css";
+@import "/brand-colors.css";
+@import "/typography.css";
+@import "/skeleton.css";
+
+/* The drawer's close button; .icon-button would show it on desktop too. */
+@media (min-width: 901px) { .sidebar .sidebar-close { display: none; } }
+/* The warning and critical colours are too dark to read on the dark theme. */
+:root[data-theme="dark"] .operations-alerts > .operations-alert[data-severity="warning"] { color: #fbbf24; }
+:root[data-theme="dark"] .operations-alerts > .operations-alert[data-severity="critical"] { color: #fca5a5; }
+
+/* Same cool page as the rest of the site. */
+:root:not([data-theme="dark"]) { --bg: #eef1f7; }
+/* Navy on the navy menu did not show which section is open. */
+:root:not([data-theme="dark"]) .side-nav .nav-link.active { color: #fff; background: #ffffff29; box-shadow: inset 3px 0 #d5e3fc; }
+@media (min-width: 901px) { .topbar .search-box { width: 300px; } }

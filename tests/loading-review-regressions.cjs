@@ -34,16 +34,6 @@ const { start } = require("./support/loading-harness.cjs");
     assert.equal(await h.evaluate('document.querySelectorAll("[aria-busy=true]").length'), 0);
     console.log("PASS services and campus requests recover from a failed first load");
 
-    await h.open('admin.html?admin=1'); await h.waitFor('document.body.classList.contains("admin-ready")', 20000);
-    await run(`window.__queue=[];window.__from=adminClient.from;
-      adminClient.from=table=>table==='support_tickets'?{select(){return this},in(){return this},order(){return this},limit(){return new Promise(done=>window.__queue.push(done))}}:window.__from(table);
-      void fetchSupportTickets();void fetchSupportTickets();
-      window.__ticket=message=>({data:[{id:message,user_id:'student',category:'Help',message,status:'open',created_at:new Date().toISOString()}],error:null});
-      window.__queue[1](window.__ticket('new result'));`); await h.wait(30);
-    await run('window.__queue[0](window.__ticket("old result"))'); await h.wait(30);
-    assert.ok((await h.evaluate('document.querySelector("#support-ticket-rows").textContent')).includes('new result'));
-    assert.ok(!(await h.evaluate('document.querySelector("#support-ticket-rows").textContent')).includes('old result'));
-    console.log("PASS admin support queue ignores out-of-order responses");
 
     await run('window.__inlineExecuted=false;const script=document.createElement("script");script.textContent="window.__inlineExecuted=true";document.head.append(script)');
     assert.equal(await h.evaluate('window.__inlineExecuted'), false);

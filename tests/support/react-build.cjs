@@ -11,7 +11,7 @@ const reactPages = new Set(listReactPages());
 
 function builtReactFile(name) {
   if (!reactPages.has(name) && !/^react-assets\/[\w.-]+$/.test(name)) return null;
-  const file = path.join(built, name);
+  const file = name === "admin.html" ? path.join(root, "dist", "api", "_lib", name) : path.join(built, name);
   if (!fs.existsSync(file)) throw new Error(`${name} is a React build output. Run npm run build before this browser check.`);
   return file;
 }

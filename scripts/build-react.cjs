@@ -9,6 +9,9 @@ const root = path.resolve(__dirname, '..');
 const staging = path.join(root, 'dist', '.vite-out');
 const publicDir = path.join(root, 'dist', 'public');
 
+// The admin page must never be public: the server sends it after checking the role.
+const outputFor = file => file === 'admin.html' ? path.join(root, 'dist', 'api', '_lib', 'admin.html') : path.join(publicDir, file);
+
 async function listFiles(directory, prefix = '') {
   const files = [];
   for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
@@ -64,13 +67,13 @@ async function buildReact() {
     await prerender(pages, createServer, logger);
     const files = await listFiles(staging);
     for (const file of files) {
-      const target = path.join(publicDir, file);
+      const target = outputFor(file);
       const exists = await fs.access(target).then(() => true, () => false);
       if (exists) throw new Error(`React build would overwrite legacy output: ${file}`);
     }
     for (const file of files) {
-      await fs.mkdir(path.dirname(path.join(publicDir, file)), { recursive: true });
-      await fs.copyFile(path.join(staging, file), path.join(publicDir, file));
+      await fs.mkdir(path.dirname(outputFor(file)), { recursive: true });
+      await fs.copyFile(path.join(staging, file), outputFor(file));
     }
     console.log(`Built ${pages.length} React page(s): ${pages.join(', ')}.`);
   } finally {

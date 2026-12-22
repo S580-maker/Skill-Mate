@@ -75,8 +75,7 @@ export function ProviderCard({ provider }: { provider: Entry }) {
         <button type="button" className="listing-cover-button" aria-label={`View ${provider.service} details`} onClick={showProfile}>
           {photo && <img className="service-marketplace-cover" src={image} alt="" loading="lazy" decoding="async" onError={() => setCoverFailed(true)} />}
         </button>
-        {/* No photo: the service itself is the flyer, and the button under it opens it. */}
-        {!photo && <div className="flyer-face"><h3 className={provider.service.length > 60 ? "is-very-long" : provider.service.length > 28 ? "is-long" : undefined}>{provider.service}</h3><CategoryIcon category={provider.category} /></div>}
+        {!photo && <span className="cover-icon"><CategoryIcon category={provider.category} /></span>}
         {own
           ? <span className="own-listing-label">Your listing</span>
           : <button className={`save-button${isSaved ? " is-saved" : ""}${saving ? " is-saving" : ""}`} type="button" aria-pressed={isSaved} disabled={saving} aria-busy={saving || undefined}
@@ -84,7 +83,7 @@ export function ProviderCard({ provider }: { provider: Entry }) {
       </div>
       <div className="provider-card-body">
         <div className="listing-category-row"><p className="service-category">{provider.category}</p><span className={reviews.count ? "rating" : "rating is-new"}>{reviews.count ? <>★ {reviews.rating}<small> ({reviews.count})</small></> : "New provider"}</span></div>
-        {photo && <h3><button type="button" onClick={showProfile}>{provider.service}</button></h3>}<p className="provider-description">{provider.description}</p>
+        <h3><button type="button" onClick={showProfile}>{provider.service}</button></h3><p className="provider-description">{provider.description}</p>
         <div className="provider-card-person"><button className="provider-profile-trigger" type="button" aria-label={`View ${provider.name}’s provider profile`} onClick={showProfile}><Avatar provider={provider} /></button><span><strong>{provider.name}</strong><small>{provider.verified && <><i className="verified-dot">✓</i> Campus verified · </>}{provider.campus}</small></span></div>
         {detail && <p className="service-delivery-label">{detail}</p>}
         <div className="provider-card-footer"><span className="price">{priceLabel(provider)}</span>

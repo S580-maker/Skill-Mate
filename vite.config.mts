@@ -27,7 +27,6 @@ export default defineConfig({
     proxy: {
       '/api': express,
       '/supabase-config.js': express,
-      '/admin.html': express,
     },
   },
   test: {

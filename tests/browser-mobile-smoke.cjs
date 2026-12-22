@@ -319,8 +319,8 @@ async function main() {
     console.log("PASS Google sign-in: OAuth, six-digit verification and preserved-session app entry");
     return;
   }
-  if (process.argv.includes("--noticeboard-only")) {
-    await require("./login-noticeboard-checks.cjs")({ call, evaluate, navigate, wait, screenshot, checkWidth });
+  if (process.argv.includes("--welcome-only")) {
+    await require("./login-welcome-checks.cjs")({ call, evaluate, navigate, wait, screenshot, checkWidth });
     assert.deepEqual(errors, [], "Uncaught browser errors");
     console.log(`Screenshots: ${output}`);
     return;
@@ -352,9 +352,9 @@ async function main() {
   await verifyGoogleOtpFlow();
   await verifyMissingGoogleSessionFeedback();
   await verifyStaleGoogleOtpCallback();
-  await require("./login-noticeboard-checks.cjs")({ call, evaluate, navigate, wait, screenshot, checkWidth });
+  await require("./login-welcome-checks.cjs")({ call, evaluate, navigate, wait, screenshot, checkWidth });
   assert.deepEqual(errors, [], "Uncaught browser errors");
-  console.log("PASS sign-up and sign-in codes, Google verification, password recovery, onboarding and the login noticeboard");
+  console.log("PASS sign-up and sign-in codes, Google verification, password recovery, onboarding and the login welcome panel");
   console.log(`Screenshots: ${output}`);
   await call("Browser.close").catch(() => {});
 }

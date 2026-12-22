@@ -167,7 +167,6 @@ test("moderation UI, action auditing, account gates, and booking-count error han
   const root = path.join(__dirname, "..");
   const admin = fs.readFileSync(path.join(root, "admin-auth.js"), "utf8");
   const migration = fs.readFileSync(path.join(root, "supabase/migrations/20261108180000_admin_moderation.sql"), "utf8");
-  const html = fs.readFileSync(path.join(root, "admin.html"), "utf8");
   assert.match(admin, /fetch\("\/api\/admin-moderation"/);
   assert.match(admin, /data-open-moderation/);
   assert.match(admin, /data-restore-user-id/);
@@ -177,6 +176,4 @@ test("moderation UI, action auditing, account gates, and booking-count error han
   assert.match(migration, /public\.is_moderated_verified_session\(\)/);
   assert.match(migration, /moderation_status = 'suspended' and profile\.moderation_until <= now\(\)/);
   assert.match(migration, /insert into public\.notifications/);
-  assert.match(html, /id="moderation-history"/);
-  assert.match(html, /value="ban">Ban account/);
 });

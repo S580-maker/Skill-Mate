@@ -45,9 +45,8 @@ async function build() {
     report.scripts.push({ file: entry.name, before: Buffer.byteLength(source), after: Buffer.byteLength(code) });
   }
   // Pages with a /src/ module entry are built by Vite (scripts/build-react.cjs).
-  const pages = entries.filter(entry => entry.isFile() && entry.name.endsWith('.html') && entry.name !== 'admin.html').map(entry => entry.name)
+  const pages = entries.filter(entry => entry.isFile() && entry.name.endsWith('.html')).map(entry => entry.name)
     .filter(name => !reactPages.has(name));
-  pages.push('api/_lib/admin.html');
   for (const file of pages) {
     let html = await read(file);
     const links = [...html.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*>/g)];
@@ -67,7 +66,7 @@ async function build() {
     report.pages.push({ file, cssRequestsBefore: sheets.length, cssRequestsAfter: 1, cssBytesBefore: Buffer.byteLength(css), cssBytesAfter: Buffer.byteLength(code), bundle });
   }
   await copyTree('assets', new Set(['.svg', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.woff2', '.js', '.json', '.txt']), 'public');
-  // Copy only server code; the protected admin template above is the sole API HTML.
+  // Copy only server code; build-react.cjs adds the protected admin page, the sole API HTML.
   await copyTree('api', new Set(['.js']));
   for (const file of ['server.js', 'package.json', 'package-lock.json', 'content-security-policy.json']) {
     await write(file, await fs.readFile(path.join(root, file)));
