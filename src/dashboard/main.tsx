@@ -12,7 +12,6 @@ import { Requests } from "./requests/Requests";
 import { Settings } from "./settings/Settings";
 import { Support } from "./support/Support";
 
-// Sections that have moved to React; the rest show placeholders.
 const sections = { home: <Discover />, saved: <Saved />, provider: <MyListings />, bookings: <MyBookings />, messages: <Messages />, earnings: <Earnings />, "profile-settings": <Settings />, requests: <Requests />, activity: <Activity />, "help-support": <Support /> };
 
 mountPage({ "dashboard-root": <Dashboard sections={sections} wrapper={Providers} /> });

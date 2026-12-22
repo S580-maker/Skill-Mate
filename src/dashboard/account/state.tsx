@@ -61,6 +61,15 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     else showToast("Your profile details could not load. Check your connection and try again.", "error");
   }, [details, reloadDetails, showToast]);
 
+  // An index.html#profile link opens the editor, as it always has.
+  const [linked] = useState(() => window.location.hash === "#profile");
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!linked || opened.current) return;
+    opened.current = true;
+    void editProfile();
+  }, [linked, editProfile]);
+
   const waiting = Boolean(details?.verificationOpen);
   const openVerification = useCallback(() => {
     if (waiting) { showToast("Your campus verification request is waiting for review."); return; }

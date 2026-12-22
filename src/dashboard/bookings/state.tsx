@@ -27,7 +27,9 @@ type BookingsValue = {
   isOwn(booking: Booking): boolean;
   // Opens My bookings at one booking; My bookings scrolls to the focused one.
   showBooking(id: string): Promise<boolean>;
-  focused: { id: string } | null;
+  // Opens My bookings on the student's own upcoming appointments.
+  showUpcoming(): void;
+  focused: Focus | null;
   // Reloads bookings; resolves the fresh list, or null when the reload failed.
   refresh(): Promise<Booking[] | null>;
   setStatus(booking: Booking, status: string): void;
@@ -46,6 +48,8 @@ type BookingsValue = {
   pendingReviews: Booking[];
 };
 
+type Focus = { id: string; upcoming?: false } | { upcoming: true };
+const LIVE_PAGES = ["home", "activity", "bookings", "provider", "earnings"];
 const BookingsContext = createContext<BookingsValue | null>(null);
 export function useBookings(): BookingsValue {
   const value = useContext(BookingsContext);
@@ -61,7 +65,7 @@ const statusToasts: Record<string, string> = {
 };
 
 export function BookingsProvider({ children }: { children: ReactNode }) {
-  const { profile, env, setCount, navigate } = useDashboard();
+  const { profile, env, page, setCount, navigate } = useDashboard();
   const { load: marketLoad, refresh: refreshMarketplace } = useMarketplace();
   const { run, showToast } = useActions();
   const client = (env.skillflexSupabase ?? null) as unknown as BookingsClient | null;
@@ -103,6 +107,21 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
     return () => { current = false; };
   }, [fetchBookings]);
 
+  // The other student can change a booking at any time: re-read each half
+  // minute and on returning to the tab, on the pages that show bookings.
+  useEffect(() => {
+    if (!client || !LIVE_PAGES.includes(page)) return;
+    let reading = false;
+    const tick = () => {
+      if (document.hidden || reading) return;
+      reading = true;
+      fetchBookings().catch(error => console.error("Could not refresh Skill Flex bookings.", error)).finally(() => { reading = false; });
+    };
+    const interval = window.setInterval(tick, 30000);
+    document.addEventListener("visibilitychange", tick);
+    return () => { window.clearInterval(interval); document.removeEventListener("visibilitychange", tick); };
+  }, [client, fetchBookings, page]);
+
   // A saved change stays saved when the follow-up read fails.
   const refresh = useCallback(async () => {
     try { return await fetchBookings(); } catch (error) {
@@ -112,7 +131,8 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
   }, [fetchBookings]);
 
   const isOwn = useCallback((booking: Booking) => booking.providerId === profile.id, [profile.id]);
-  const [focused, setFocused] = useState<{ id: string } | null>(null);
+  const [focused, setFocused] = useState<Focus | null>(null);
+  const showUpcoming = useCallback(() => { navigate("bookings", { focusHeading: true }); setFocused({ upcoming: true }); }, [navigate]);
   const showBooking = useCallback((id: string) => run(async () => {
     if (!(await fetchBookings()).some(booking => booking.id === id)) throw new Error("This booking is no longer available.");
     navigate("bookings");
@@ -320,9 +340,9 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
     ? withReviews.filter(booking => booking.status === "Completed" && !booking.reviewed && booking.customerId === profile.id) : [], [load, marketLoad, profile.id, withReviews]);
 
   const value = useMemo<BookingsValue>(() => ({
-    load, bookings: withReviews, pendingIds, notices, isOwn, showBooking, focused, refresh, setStatus, cancelUnpaid, cancelUnpaidAsCustomer,
+    load, bookings: withReviews, pendingIds, notices, isOwn, showBooking, showUpcoming, focused, refresh, setStatus, cancelUnpaid, cancelUnpaidAsCustomer,
     checkPayment, markPaymentFailed, submitReview, pendingReviews, proposeTime, respondTime, addPending, removePending,
-  }), [load, withReviews, pendingIds, notices, isOwn, showBooking, focused, refresh, setStatus, cancelUnpaid, cancelUnpaidAsCustomer,
+  }), [load, withReviews, pendingIds, notices, isOwn, showBooking, showUpcoming, focused, refresh, setStatus, cancelUnpaid, cancelUnpaidAsCustomer,
     checkPayment, markPaymentFailed, submitReview, pendingReviews, proposeTime, respondTime, addPending, removePending]);
   return <BookingsContext.Provider value={value}>{children}</BookingsContext.Provider>;
 }

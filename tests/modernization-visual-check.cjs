@@ -12,8 +12,8 @@ const corePages = [
   ['bookings', 'index.html#bookings'], ['messages', 'index.html#messages'],
   ['saved', 'index.html#saved'], ['listings', 'index.html#provider'],
   ['earnings', 'index.html#earnings'], ['settings', 'index.html#profile-settings'],
-  ['provider', 'index.html#home', 'openProviderProfile("p1","s1")'],
-  ['booking-form', 'index.html#home', 'openBooking("p1","s1")'],
+  ['provider', 'index.html#home', 'document.querySelector("#marketplace-grid .listing-cover-button").click()'],
+  ['booking-form', 'index.html#home', 'document.querySelector("#marketplace-grid .card-actions .button-primary").click()'],
   ['admin', 'admin.html?admin'],
 ];
 const extraPages = [['recovery','forgot-password.html'], ['reset','reset.html?signedout'], ['privacy','privacy.html'], ['terms','terms.html']];
@@ -37,6 +37,7 @@ const pages = process.argv.includes('--extra') ? extraPages : [...corePages, ...
         for (const [name, route, action] of pages) {
           await h.open(route);
           if (route.startsWith('index')) await h.waitFor('!document.body.classList.contains("app-auth-pending")');
+          if (route.startsWith('index')) await h.waitFor('!document.querySelector(".active-view [aria-busy=true]")');
           if (name === 'admin') await h.waitFor('document.body.classList.contains("admin-ready")');
           if (name === 'onboarding') await h.waitFor('document.querySelector("#onboarding-name")?.value');
           await h.evaluate('document.fonts.ready');

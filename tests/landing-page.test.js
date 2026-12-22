@@ -23,7 +23,7 @@ test("public homepage serves without a session while existing app routes remain 
       // (checked in tests/production-build-check.cjs).
       ["/login.html", 'src="/src/pages/login/main.tsx"'],
       ["/login.html?mode=signup", 'src="/src/pages/login/main.tsx"'],
-      ["/index.html", 'id="app-shell"'],
+      ["/index.html", 'src="/src/dashboard/main.tsx"'],
       ["/privacy.html", "Privacy"],
       ["/terms.html", "Terms"],
     ]) {
@@ -62,7 +62,7 @@ test("Vercel maps only the public root to the landing page and retains API rewri
 
 test("the dashboard loads Paystack without an integrity check", () => {
   // Paystack sends no CORS header, so browsers block a tag with integrity and checkout cannot open.
-  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const html = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "index.html"), "utf8");
   const tag = html.match(/<script[^>]*js\.paystack\.co[^>]*>/)?.[0];
   assert.ok(tag);
   assert.doesNotMatch(tag, /integrity|crossorigin/);

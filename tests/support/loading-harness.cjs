@@ -149,6 +149,9 @@ async function start({ server = createServer(path.resolve(process.env.SKILLFLEX_
   let themeScript = null;
   await call("Page.enable");
   await call("Runtime.enable");
+  // Tests never load the payment widget from the network.
+  await call("Network.enable");
+  await call("Network.setBlockedURLs", { urls: ["*js.paystack.co*"] });
   await call("Page.addScriptToEvaluateOnNewDocument", { source: `document.addEventListener("DOMContentLoaded",()=>{window.__skillflexDomReady=true},{once:true})` });
   const harness = {
     base, output, evaluate, wait, pageErrors, call,

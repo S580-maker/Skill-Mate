@@ -75,7 +75,5 @@ async function build() {
   await write('public/skillmate-mark.svg', await fs.readFile(path.join(root, 'skillmate-mark.svg')));
   await write('build-report.json', JSON.stringify(report, null, 2));
   console.log(`Built ${pages.length} pages, ${report.scripts.length} classic scripts and isolated server/API files in dist.`);
-  const app = report.pages.find(page => page.file === 'index.html');
-  console.log(`Student CSS: ${app.cssRequestsBefore} -> ${app.cssRequestsAfter} requests; ${app.cssBytesBefore} -> ${app.cssBytesAfter} bytes (uncompressed).`);
 }
 build().catch(error => { console.error(error.message); process.exitCode = 1; });

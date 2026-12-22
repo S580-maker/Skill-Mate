@@ -353,7 +353,7 @@ export function LoginPage({ initialMode = "signin", window: environment }: { ini
     try {
       let session = pendingSession.current as AuthSession | null;
       if (!retrying) {
-        const response = await fetch("/api/auth/verify", {
+        const response = await requestAuth("/api/auth/verify", {
           method: "POST",
           headers: { "content-type": "application/json" },
           credentials: "same-origin",

@@ -259,3 +259,10 @@ test("only an uninstalled iPhone or iPad needs the Home Screen", () => {
   expect(requiresHomeScreenInstall({ ...iphone, standalone: true })).toBe(false);
   expect(requiresHomeScreenInstall({ platform: "MacIntel", userAgent: "Macintosh", maxTouchPoints: 0, standalone: false })).toBe(false);
 });
+
+test("an index.html#profile link opens the profile editor", async () => {
+  window.history.replaceState(null, "", "/#profile");
+  const page = await setup();
+  expect(page.$<HTMLDialogElement>("#profile-modal").open).toBe(true);
+  expect(page.$<HTMLInputElement>("#profile-name").value).toBe("Ama Mensah");
+});

@@ -82,9 +82,9 @@ export async function removeFile(client: AccountClient, bucket: string, path: st
   try {
     const { error } = await client.storage.from(bucket).remove([path]);
     if (!error) return true;
-    console.error(`Could not remove a file from ${bucket}.`, error);
+    console.error("Could not remove a stored file.", { bucket, error });
   } catch (error) {
-    console.error(`Could not remove a file from ${bucket}.`, error);
+    console.error("Could not remove a stored file.", { bucket, error });
   }
   return false;
 }

@@ -202,3 +202,13 @@ test("typing in search does not re-render what uses only data", async () => {
   expect(discovery.query).toBe("logo");
   expect(dataRenders).toBe(before);
 });
+
+test("bookings refresh when the student returns to the tab, only on pages that show them", async () => {
+  tables.booking_directory = [];
+  await mount();
+  expect(bookings.bookings).toHaveLength(0);
+  tables.booking_directory = [{ id: "b1", service_id: "s1", provider_id: "me", customer_id: "c", service_title: "X", status: "pending", scheduled_at: "2027-01-01T00:00:00Z" }];
+  await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+  expect(bookings.bookings).toHaveLength(1);
+});

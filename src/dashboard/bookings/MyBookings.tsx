@@ -93,7 +93,9 @@ export function MyBookings() {
   const { focused, bookings: allBookings, isOwn } = bookings;
   const handled = useRef<typeof focused>(null);
   useEffect(() => {
-    const booking = focused && focused !== handled.current && allBookings.find(item => item.id === focused.id);
+    if (!focused || focused === handled.current) return;
+    if (focused.upcoming) { handled.current = focused; setDirection("made"); setFilter("upcoming"); return; }
+    const booking = allBookings.find(item => item.id === focused.id);
     if (!booking) return;
     handled.current = focused;
     setDirection(isOwn(booking) ? "received" : "made");
