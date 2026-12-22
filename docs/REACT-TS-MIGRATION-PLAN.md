@@ -171,7 +171,7 @@ Verified:
 
 `auth.js`, `onboarding.js`, `auth-utils.js` and `ghana-universities.js` are no longer loaded by any page. They stay until Phase 7.
 
-### Phase 5: student dashboard
+### Phase 5: student dashboard (done, awaiting merge)
 
 Migrate `index.html` with `user.js` and its 12 helper scripts. This is the bulk of the work.
 
@@ -201,7 +201,7 @@ Step 1, the dashboard shell (done, not live). `src/dashboard/` holds:
 - `actions.tsx`: the toast and the long-action progress panel (`runAction`), ready for the feature steps.
 - The sections are placeholders with their old headings until each feature moves.
 
-The dev-only entry is `dev/dashboard.html`. Run `npm run dev` (Express) and `npm run dev:web`, then open `/dev/dashboard.html`. Set `API_ORIGIN` when Express is not on port 3000. Neither build scans `dev/`, and Express does not serve it, so production still runs `index.html` with `user.js`.
+(Until step 11 the React dashboard ran only from a dev-only entry, `dev/dashboard.html`.)
 
 Verified: component tests for the session gate and the shell, `test:release`, and a layout comparison against `index.html` in Chrome at 1280 and 390 px. The shell boxes match; the only offsets are the 15 px scrollbar, which the short placeholder sections do not show.
 
@@ -300,7 +300,14 @@ Step 10, saved search (done, not live): Discover restores the search, category a
 
 Dashboard redesign (branch `dashboard-redesign`, not live): `src/dashboard/redesign.css` holds the new look. `src/dashboard/styles.css` puts the shared stylesheets in the `base` cascade layer, so `redesign.css` overrides them and `index.html` is unaffected. It matches the landing and login noticeboard (navy, sky, mint). Services without a cover photo show as pinned papers, coloured by `categoryPaper()`. When the page switches, preload `space-grotesk-latin-variable.woff2` in its HTML.
 
-Before the switch: check the dashboard once against the real Supabase project. Then the switch.
+Step 11, the switch (done on `react-migration-phase-5`; live once merged to `main` and deployed):
+- `index.html` loads `src/dashboard/main.tsx`; its loading screen is prerendered. `dev/dashboard.html` is gone: use `npm run dev:web` and open `/index.html`.
+- Closed on the way: bookings refresh every 30 seconds and when the tab returns, `index.html#profile` opens the profile editor, and "Upcoming bookings" opens the Upcoming filter.
+- `test:dashboard` now drives the built `index.html` and is part of `test:release`. It gained booking retry and drafts, keyboard and touch navigation, and contrast and control names on every section.
+- Removed with the page they tested: `journey-browser-check`, `modernization-journey-check`, `navigation-focus-check`, `illustrations-browser-checks` and `polish-layout-checks`. `browser-mobile-smoke` keeps the account pages. The Storyset empty-state art did not move to React.
+- `user.js` and its helpers are no longer loaded, but stay with their unit tests until Phase 7, so reverting the switch commit restores the old page.
+
+Still to check with a real account before merging to `main`: sign-in, a booking, a Paystack payment, live chat and push notifications.
 
 ### Phase 6: admin
 

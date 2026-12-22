@@ -23,7 +23,7 @@ test("public homepage serves without a session while existing app routes remain 
       // (checked in tests/production-build-check.cjs).
       ["/login.html", 'src="/src/pages/login/main.tsx"'],
       ["/login.html?mode=signup", 'src="/src/pages/login/main.tsx"'],
-      ["/index.html", 'id="app-shell"'],
+      ["/index.html", 'src="/src/dashboard/main.tsx"'],
       ["/privacy.html", "Privacy"],
       ["/terms.html", "Terms"],
     ]) {

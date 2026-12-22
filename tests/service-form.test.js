@@ -371,17 +371,3 @@ test("category examples change without overwriting authored text; counter tracks
   assert.match(f.get("description-count").textContent, /^\d+ \/ 2,000$/);
 });
 
-test("service editor markup has unique IDs and resolves field error and label references", () => {
-  const html = read("index.html");
-  const allIds = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
-  assert.equal(new Set(allIds).size, allIds.length);
-  const modal = html.slice(html.indexOf('<dialog class="app-modal service-editor"'), html.indexOf('</dialog>', html.indexOf('<dialog class="app-modal service-editor"')));
-  for (const match of modal.matchAll(/(?:aria-describedby|aria-labelledby|for)="([^"]+)"/g)) {
-    for (const id of match[1].split(" ")) assert.ok(allIds.includes(id), `Missing reference ${id}`);
-  }
-  assert.match(modal, /<legend>Pricing<\/legend>/);
-  assert.match(modal, /<strong>Price range<\/strong>/);
-  assert.doesNotMatch(modal, /Negotiate both price and service scope/);
-  assert.doesNotMatch(modal, /service-price-type|Starting price|Controlled Negotiation/);
-  assert.deepEqual([...modal.matchAll(/name="service-negotiation-mode" type="radio" value="([^"]+)"/g)].map(match => match[1]), ["fixed", "negotiation", "range"]);
-});

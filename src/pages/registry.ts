@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { DashboardStartup } from "../dashboard/Dashboard";
 import { ForgotPasswordPage } from "./forgot-password/ForgotPasswordPage";
 import { LandingFooter, LandingHeader, LandingMain } from "./landing/Landing";
 import { LoginPage } from "./login/LoginPage";
@@ -12,6 +13,7 @@ import { TermsPage } from "./terms/TermsPage";
 // and without it. Keep this in step with each page's main.tsx.
 export const pages: Record<string, Record<string, ComponentType>> = {
   "forgot-password.html": { "main-content": ForgotPasswordPage },
+  "index.html": { "dashboard-root": DashboardStartup },
   "landing.html": { "site-header": LandingHeader, main: LandingMain, "site-footer": LandingFooter },
   "login.html": { "main-content": LoginPage },
   "onboarding.html": { "main-content": OnboardingPage },

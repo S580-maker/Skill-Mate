@@ -10,7 +10,6 @@ const migration = fs.readFileSync(
 );
 const userScript = fs.readFileSync(path.join(root, "user.js"), "utf8") + fs.readFileSync(path.join(__dirname, "..", "provider-profile.js"), "utf8");
 const userStyle = fs.readFileSync(path.join(root, "user.css"), "utf8");
-const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const notifications = fs.readFileSync(path.join(root, "notifications.js"), "utf8");
 
 test("accepting an offer records an agreement without creating a booking", () => {
@@ -53,7 +52,6 @@ test("booking directory keeps existing view columns in place and appends new col
 });
 
 test("agreed booking UI requires customer confirmation and exposes time approval", () => {
-  assert.match(index, /id="booking-confirm-details" type="checkbox"/);
   assert.match(userScript, /document\.querySelector\("#booking-confirm-details"\)\.required = Boolean\(negotiation\)/);
   assert.match(userScript, /p_location: pendingBooking\.requestedLocation/);
   assert.match(userScript, /data-appointment-response="accept"/);
@@ -75,9 +73,6 @@ test("existing chats expose the compact service bar and agreed booking link", ()
   assert.match(userScript, /function createChatPriceOfferCard/);
   assert.match(userScript, /data-negotiation-chat="\$\{escapeHTML\(booking\.priceNegotiationId\)\}"/);
   assert.match(userScript, /function handleNegotiationChatAction/);
-  assert.match(index, /id="price-offer-conversation-id"/);
-  assert.match(index, /id="price-offer-service-summary"/);
-  assert.match(index, /id="price-offer-submit"/);
   assert.match(userScript, /conversationId: chat\.id/);
   assert.match(userScript, /let conversationId = activeConversationId/);
   assert.match(userScript, /error\.userMessage = error\.message\.trim\(\)\.slice\(0, 240\)/);

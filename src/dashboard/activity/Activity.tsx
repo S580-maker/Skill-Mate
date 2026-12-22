@@ -10,7 +10,8 @@ import type { Page } from "../pages";
 
 function PageLinks({ links }: { links: [Page, string, number?][] }) {
   const { navigate } = useDashboard();
-  const go = (page: Page) => (event: MouseEvent) => { event.preventDefault(); navigate(page, { focusHeading: true }); };
+  const { showUpcoming } = useBookings();
+  const go = (page: Page) => (event: MouseEvent) => { event.preventDefault(); if (page === "bookings") showUpcoming(); else navigate(page, { focusHeading: true }); };
   return (
     <div className="activity-links">{links.map(([page, label, count]) => (
       <a href={`#${page}`} data-page-link={page} key={page} onClick={go(page)}>{count === undefined ? label : <><span>{label}</span><strong data-activity-count={page}>{count}</strong></>}</a>))}</div>

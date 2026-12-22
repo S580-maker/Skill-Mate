@@ -1,8 +1,6 @@
 // The student dashboard shell: startup gate, navigation, sections and toasts.
 // Ported from user.js (showPage, the sidebar and mobile navigation, the
-// startup loading screen and bootstrapStudentApp). Features move into the
-// sections one at a time; until all of them have, this runs only from the
-// dev entry (dev/dashboard.html) and index.html stays on user.js.
+// startup loading screen and bootstrapStudentApp). index.html loads it.
 import { useCallback, useEffect, useMemo, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, createContext, useContext, type ComponentType } from "react";
 import { ActionsProvider, remainingText, useActions } from "./actions";
 import { BellIcon, MenuIcon, mobileIcons, sideIcons } from "./icons";
@@ -28,6 +26,7 @@ import { initialsFor } from "./initials";
 type Startup = { state: "loading" } | { state: "failed"; message: string } | { state: "ready"; profile: StudentProfile };
 
 function readEstimate(): number {
+  if (typeof window === "undefined") return 15000; // Prerendering at build time.
   try {
     const previous = Number(localStorage.getItem(DASHBOARD_LOAD_ESTIMATE_KEY));
     if (Number.isFinite(previous) && previous >= 1000 && previous <= 120000) return previous;
@@ -49,9 +48,10 @@ function saveEstimate(duration: number) {
   }
 }
 
+const initialPhase: Phase = { progress: 10, label: "Getting your dashboard ready…" };
 function useStartup(env: ShellWindow): [Startup, Phase] {
   const [startup, setStartup] = useState<Startup>({ state: "loading" });
-  const [phase, setPhase] = useState<Phase>({ progress: 10, label: "Getting your dashboard ready…" });
+  const [phase, setPhase] = useState<Phase>(initialPhase);
   useEffect(() => {
     let settled = false;
     const startedAt = performance.now();
@@ -443,7 +443,6 @@ function Shell({ profile: loadedProfile, env, sections, wrapper: Wrapper = Passt
               </Wrapper>
             </div>
           </DashboardContext.Provider>
-          <footer className="illustration-attribution"><a className="storyset-credit" href="https://storyset.com">Artwork: Storyset</a></footer>
         </main>
       </div>
       <nav className={mobileNavHidden ? "mobile-nav is-hidden" : "mobile-nav"} aria-label="Main navigation">
@@ -465,6 +464,12 @@ function PendingSection({ page }: { page: Page }) {
       <div><h1>{pageTitles[page]}</h1><p>This section still runs on the current dashboard. It moves here in a later step.</p></div>
     </div>
   );
+}
+
+// The loading screen alone, prerendered into index.html so it shows before
+// JavaScript runs; loading-ui.js then fills in the skeleton.
+export function DashboardStartup() {
+  return <StartupStatus startup={{ state: "loading" }} phase={initialPhase} page="home" />;
 }
 
 export function Dashboard({ window: environment, sections = {}, wrapper }: { window?: ShellWindow; sections?: Partial<Record<Page, ReactNode>>; wrapper?: SectionWrapper }) {

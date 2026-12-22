@@ -1,5 +1,5 @@
-// Drives the React dashboard, signed in, in headless Chrome. It builds the dev
-// entry for production, serves it with the site's real Content Security Policy
+// Drives the React dashboard, signed in, in headless Chrome. It serves the built
+// index.html (run npm run build first) with the site's real Content Security Policy
 // and answers the real Supabase SDK from memory. It never contacts Supabase,
 // Paystack or a push service. CHROME_PATH can override the browser.
 const assert = require("node:assert/strict");
@@ -13,7 +13,7 @@ const { createFakeSupabase } = require("./support/fake-supabase.cjs");
 const { contentSecurityPolicy, serializePolicy } = require("../api/_lib/content-security-policy");
 
 const root = path.resolve(__dirname, "..");
-const built = fs.mkdtempSync(path.join(os.tmpdir(), "skillflex-dashboard-"));
+const built = path.join(root, "dist", "public");
 const shots = path.join(os.tmpdir(), "skillflex-dashboard-screenshots");
 const mime = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 const day = days => new Date(Date.now() + days * 864e5).toISOString();
@@ -71,7 +71,7 @@ const server = http.createServer(async (req, res) => {
     if (await db.handle(req, res)) return;
     if (api[pathname]) { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(api[pathname]())); return; }
     if (pathname === "/supabase-config.js") { res.setHeader("Content-Type", mime[".js"]); res.end(`window.SKILLFLEX_SUPABASE_CONFIG=${JSON.stringify({ url: origin, anonKey: "anon", accountDeletionAvailable: true, supportEmail: "help@skillflex.test" })};`); return; }
-    const name = pathname.slice(1) || "dev/dashboard.html";
+    const name = pathname.slice(1) || "index.html";
     const file = [built, root].map(base => path.join(base, name)).find(candidate => fs.existsSync(candidate) && mime[path.extname(candidate)]);
     if (!file || name.includes("..")) { res.writeHead(404).end(); return; }
     res.setHeader("Content-Type", mime[path.extname(file)]);
@@ -79,9 +79,20 @@ const server = http.createServer(async (req, res) => {
   } catch (error) { db.problems.push(`${req.method} ${req.url}: ${error.stack}`); res.writeHead(500).end(); }
 });
 
+// Runs in the page: visible text under WCAG AA contrast, and controls without a name.
+const readable = `(()=>{const c=document.createElement("canvas").getContext("2d",{willReadFrequently:true});
+  const rgba=v=>{c.clearRect(0,0,1,1);c.fillStyle=v;c.fillRect(0,0,1,1);const d=c.getImageData(0,0,1,1).data;return [d[0],d[1],d[2],d[3]/255]};
+  const over=(a,b)=>a.slice(0,3).map((x,k)=>x*a[3]+b[k]*(1-a[3]));
+  const lum=r=>{const v=r.map(x=>{x/=255;return x<=.03928?x/12.92:((x+.055)/1.055)**2.4});return .2126*v[0]+.7152*v[1]+.0722*v[2]};
+  const out=[],w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  while(w.nextNode()){const t=w.currentNode,e=t.parentElement;if(!t.textContent.trim()||!e.getClientRects().length||e.closest("[disabled],script,style,.visually-hidden,option"))continue;
+    const s=getComputedStyle(e);if(s.visibility==="hidden")continue;const stack=[];for(let n=e;n;n=n.parentElement){const b=rgba(getComputedStyle(n).backgroundColor);if(b[3]){stack.push(b);if(b[3]===1)break}}
+    let bg=[255,255,255];for(const b of stack.reverse())bg=over(b,bg);const a=lum(over(rgba(s.color),bg)),b=lum(bg),ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05),size=parseFloat(s.fontSize);
+    if(ratio<(size>=24||(size>=18.66&&+s.fontWeight>=700)?3:4.5))out.push("contrast "+ratio.toFixed(2)+" "+t.textContent.trim().slice(0,30))}
+  for(const e of document.querySelectorAll("button,a,input,select,textarea"))if(e.getClientRects().length&&!e.textContent.trim()&&!e.getAttribute("aria-label")&&!e.getAttribute("aria-labelledby")&&!e.labels?.length&&!e.title)out.push("no name "+e.outerHTML.slice(0,80));
+  return out})()`;
+
 async function main() {
-  const { build } = await import("vite");
-  await build({ configFile: path.join(root, "vite.config.mts"), logLevel: "error", build: { outDir: built, emptyOutDir: true, rollupOptions: { input: path.join(root, "dev", "dashboard.html") } } });
   const page = await start({ server });
   const { evaluate, waitFor, call } = page;
   const text = value => JSON.stringify(value);
@@ -115,7 +126,7 @@ async function main() {
     const sections = ["home", "activity", "requests", "bookings", "messages", "saved", "provider", "earnings", "profile-settings", "help-support"];
 
     await step("signs in from the stored session and lists services and an online request", async () => {
-      await page.open("dev/dashboard.html");
+      await page.open("index.html");
       await waitFor(`document.querySelectorAll("#marketplace-grid .provider-card").length===4`, 15000);
       await shows("#marketplace-grid", "Poster for our club");
       await shows(".notification-count", "4");
@@ -258,7 +269,7 @@ async function main() {
       const after = before === "dark" ? "light" : "dark";
       await click(".appearance-settings [data-theme-toggle]");
       assert.equal(await evaluate(`document.documentElement.dataset.theme`), after);
-      await page.open("dev/dashboard.html#profile-settings");
+      await page.open("index.html#profile-settings");
       await waitFor(`document.querySelector("#settings-full-name")?.value==="Ama B. Mensah"`, 15000);
       assert.equal(await evaluate(`document.documentElement.dataset.theme`), after);
       await click(".appearance-settings [data-theme-toggle]");
@@ -271,6 +282,15 @@ async function main() {
       await click("#availability-form [type=submit]");
       await shows("#availability-summary-status", "Published");
       assert.deepEqual(db.tables.provider_availability[0].weekly_hours, [{ day: 1, start: "09:00", end: "17:00" }]);
+    });
+    await step("Service editor: every label and description points at a real field", async () => {
+      await go("provider");
+      await click("#view-provider .view-heading .button-primary");
+      await waitFor(visible("#service-modal"));
+      assert.deepEqual(await evaluate(`[...document.querySelectorAll("#service-modal [aria-describedby],#service-modal [aria-labelledby],#service-modal label[for]")].flatMap(e=>["aria-describedby","aria-labelledby","for"].flatMap(k=>(e.getAttribute(k)||"").split(" "))).filter(id=>id&&!document.getElementById(id))`), []);
+      assert.deepEqual(await evaluate(`[...document.querySelectorAll("#service-modal [name=service-negotiation-mode]")].map(e=>e.value)`), ["fixed", "negotiation", "range"]);
+      await click("#service-modal .modal-close");
+      await closed("#service-modal");
     });
     await step("Campus requests: offer to help and post", async () => {
       await go("requests");
@@ -299,6 +319,73 @@ async function main() {
       for (let i = 0; i < 100 && !db.tables.messages.some(item => item.body === "Yes, after 3 pm."); i++) await page.wait(50);
       assert.ok(db.tables.messages.some(item => item.body === "Yes, after 3 pm." && item.sender_id === me));
     });
+    await step("Booking request: draft survives a reload, a failed send keeps it, the retry is saved once", async () => {
+      await go("home");
+      await click("#marketplace-grid .provider-card:has([aria-label='View Logo design details']) .card-actions .button-primary");
+      await waitFor(visible("#booking-form"));
+      const fill = (selector, value) => evaluate(`(()=>{const e=document.querySelector(${text(selector)}),p=e.tagName==="TEXTAREA"?HTMLTextAreaElement:e.tagName==="SELECT"?HTMLSelectElement:HTMLInputElement;Object.getOwnPropertyDescriptor(p.prototype,"value").set.call(e,${text(value)});e.dispatchEvent(new Event(e.tagName==="SELECT"?"change":"input",{bubbles:true}))})()`);
+      await fill("#booking-date", day(10).slice(0, 10));
+      await fill("#booking-time", "11:00");
+      await fill("#booking-location-type", "online");
+      await evaluate('document.querySelector("#booking-instructions").open=true');
+      await type("#booking-note", "Two logo ideas, please.");
+      await evaluate("window.__beforeReload=true");
+      await call("Page.reload");
+      await waitFor('!window.__beforeReload&&document.querySelectorAll("#marketplace-grid .provider-card").length>=3', 15000);
+      await click("#marketplace-grid .provider-card:has([aria-label='View Logo design details']) .card-actions .button-primary");
+      await waitFor('document.querySelector("#booking-note")?.value==="Two logo ideas, please."');
+      await shows("#booking-save-status", "Restored your draft");
+      db.failing.add("POST bookings");
+      await click("#booking-submit");
+      await shows("#booking-save-status", "Your draft is still here");
+      assert.equal(db.tables.bookings.length, 0);
+      db.failing.clear();
+      await click("#booking-submit");
+      await shows("#toast", "Booking request sent");
+      assert.equal(db.tables.bookings.length, 1);
+      assert.equal(db.tables.bookings[0].note, "Two logo ideas, please.");
+      await closed("#booking-modal");
+    });
+    await step("Keyboard: links move focus to the new page; Back returns; Upcoming bookings opens its filter", async () => {
+      const enter = async () => { for (const kind of ["keyDown", "keyUp"]) await call("Input.dispatchKeyEvent", { type: kind, key: "Enter", code: "Enter", text: kind === "keyDown" ? "\r" : undefined, windowsVirtualKeyCode: 13 }); };
+      await go("activity");
+      await evaluate('document.querySelector("#view-activity [data-page-link=saved]").focus()');
+      await enter();
+      await page.wait(600);
+      assert.equal(await evaluate('location.hash+" "+document.activeElement.tagName+" "+(document.activeElement.closest("[data-view]")?.dataset.view)'), "#saved H1 saved");
+      await evaluate("history.back()");
+      await waitFor(visible("#view-activity"));
+      await evaluate('document.querySelector("#view-activity [data-page-link=bookings]").focus()');
+      await enter();
+      await waitFor(visible("#view-bookings"));
+      await waitFor('[...document.querySelectorAll("#booking-tabs .active")].some(tab=>tab.textContent.startsWith("Upcoming"))');
+    });
+    await step("Touch: the phone menu opens, moves between pages and closes", async () => {
+      await page.viewport(390);
+      await call("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+      const tap = async selector => { const { x, y } = await point(selector); await call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }); await call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await page.wait(350); };
+      await go("home");
+      await tap("#menu-toggle");
+      assert.equal(await evaluate('document.querySelector("#menu-toggle").getAttribute("aria-expanded")'), "true");
+      await tap('.side-nav [data-page="messages"]');
+      await waitFor(visible("#view-messages"));
+      assert.equal(await evaluate('document.querySelector("#sidebar").classList.contains("open")'), false);
+      await call("Emulation.setTouchEmulationEnabled", { enabled: false });
+      await page.viewport(1280);
+    });
+    await step("Text is readable and controls are named on every section, in both themes", async () => {
+      const problems = [];
+      for (const theme of ["light", "dark"]) {
+        await evaluate(`document.documentElement.dataset.theme=${text(theme)}`);
+        for (const width of [1280, 390]) {
+          await page.viewport(width);
+          for (const name of sections) { await go(name); await page.wait(320); problems.push(...(await evaluate(readable)).map(item => `${theme} ${width} ${name}: ${item}`)); }
+        }
+      }
+      await evaluate('document.documentElement.dataset.theme="light"');
+      await page.viewport(1280);
+      assert.deepEqual([...new Set(problems)], []);
+    });
     await step("Report and block hides the student's services", async () => {
       await go("home");
       await click("[data-open='safety-modal']");
@@ -320,7 +407,6 @@ async function main() {
     console.log(`Screenshots: ${shots}`);
   } finally {
     await page.close();
-    fs.rmSync(built, { recursive: true, force: true });
   }
 }
 main().catch(error => { console.error(error); process.exitCode = 1; server.close(); });

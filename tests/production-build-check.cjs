@@ -1,5 +1,5 @@
 // Starts the exact artifact with fixture-only configuration, then exercises its
-// minified browser globals against the same isolated data used by journey tests.
+// dashboard against the same isolated data used by the loading tests.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -44,7 +44,7 @@ const { start } = require('./support/loading-harness.cjs');
       assert.equal(response.status, 200, `${page} is served`);
       const html = await response.text();
       assert.match(html, /<script type="module" crossorigin src="\/react-assets\//, `${page} loads its built entry`);
-      assert.match(html, /<main id="[^"]+"[^>]*><[a-z]/, `${page} is prerendered, so it has content without JavaScript`);
+      assert.match(html, page === 'index.html' ? /<div id="dashboard-root"><div class="auth-screen"/ : /<main id="[^"]+"[^>]*><[a-z]/, `${page} is prerendered, so it has content without JavaScript`);
       assert.doesNotMatch(html, /<([a-z]+) [^>]*\bid="[^"]+"[^>]*><\/\1>\s*<\/body>|<(header|main|footer)\b[^>]*><\/\2>/, `${page} has no empty React container`);
       // One stylesheet per page: CSS chunks shared between pages reorder the cascade.
       assert.equal((html.match(/<link rel="stylesheet"/g) || []).length, 1, `${page} links one stylesheet`);
@@ -97,16 +97,19 @@ const { start } = require('./support/loading-harness.cjs');
     for (const width of [375, 1280]) {
       await h.viewport(width); await h.open('index.html#home');
       await h.waitFor('!document.body.classList.contains("app-auth-pending")');
-      assert.ok(await h.evaluate('document.querySelectorAll("#marketplace-grid .provider-card").length > 0'));
+      await h.waitFor('document.querySelectorAll("#marketplace-grid .provider-card").length > 0');
       for (const page of ['bookings', 'messages', 'saved', 'provider', 'earnings', 'profile-settings']) {
-        await h.evaluate(`showPage(${JSON.stringify(page)})`);
+        await h.evaluate(`location.hash=${JSON.stringify(page)}`);
+        await h.waitFor(`document.querySelector(".active-view").dataset.view===${JSON.stringify(page)}`);
         assert.equal(await h.evaluate('document.querySelector(".active-view").dataset.view'), page);
         assert.ok(await h.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'));
       }
-      await h.evaluate('openBooking("p1","s1")');
-      assert.equal(await h.evaluate('document.querySelector("#booking-modal").open'), true);
-      await h.evaluate('document.querySelector("#booking-modal").close(); openProviderProfile("p1","s1")');
-      assert.equal(await h.evaluate('Boolean(document.querySelector(".provider-evidence"))'), true);
+      await h.evaluate('location.hash="home"');
+      await h.waitFor('document.querySelector(".active-view").dataset.view==="home"');
+      await h.evaluate('document.querySelector("#marketplace-grid .card-actions .button-primary").click()');
+      await h.waitFor('document.querySelector("#booking-modal").open');
+      await h.evaluate('document.querySelector("#booking-modal").close(); document.querySelector("#marketplace-grid .listing-cover-button").click()');
+      await h.waitFor('Boolean(document.querySelector("#provider-detail-modal").open)');
     }
     assert.deepEqual(h.pageErrors, [], 'Built scripts run without browser exceptions');
     console.log('PASS production artifact: server startup, protected routes, excluded private files, intact SRI, content hashes, CSS bundles and student journeys');

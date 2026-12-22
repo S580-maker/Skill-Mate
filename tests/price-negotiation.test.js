@@ -23,7 +23,6 @@ const userScript = [
   fs.readFileSync(path.join(__dirname, "..", "user.js"), "utf8"),
   fs.readFileSync(path.join(__dirname, "..", "provider-profile.js"), "utf8"),
 ].join("\n");
-const index = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 
 test("private minimums are isolated from public service listings", () => {
   assert.match(migration, /alter column negotiation_mode drop default/);
@@ -62,7 +61,6 @@ test("agreed booking creation uses the immutable accepted amount and original li
 });
 
 test("pricing modes are simplified, legacy modes migrate safely and fixed services reject negotiation", () => {
-  assert.match(index, /name="service-negotiation-mode" type="radio" value="fixed"/);
   assert.match(consolidatedModesMigration, /check \(negotiation_mode in \('fixed', 'negotiation', 'hybrid'\)\)/);
   assert.match(consolidatedModesMigration, /set negotiation_mode = 'negotiation'\s+where negotiation_mode in \('chat', 'controlled'\)/);
   assert.match(consolidatedModesMigration, /create or replace function public\.normalize_legacy_negotiation_mode/);
@@ -124,7 +122,6 @@ test("chat bar shows booking for fixed services and negotiation only for negotia
   assert.match(userScript, /selectedService\.negotiationMode === "fixed"\) \{\s+if \(selectedService\.providerId !== appUser\?\.id/);
   assert.match(userScript, /book\.textContent = "Continue to Booking"/);
   assert.match(userScript, /if \(selectedService\.negotiationMode !== "fixed" && negotiation\?\.state === "agreed"\)/);
-  assert.match(index, /<strong>Negotiable<\/strong>/);
   assert.match(userScript, /selector\.dataset\.chatServiceSelect = ""/);
 });
 

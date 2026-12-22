@@ -6,7 +6,6 @@ const path = require("node:path");
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 const migration = read("supabase/migrations/20261104120000_provider_showcase_reviews.sql");
 const userScript = read("user.js") + read("provider-profile.js");
-const page = read("index.html");
 
 test("provider showcase exposes portfolio, reviews, skills and a signed private CV", () => {
   assert.match(migration, /add column if not exists cv_path text/);
@@ -18,7 +17,6 @@ test("provider showcase exposes portfolio, reviews, skills and a signed private 
   assert.match(userScript, /Selected work/);
   assert.match(userScript, /Student reviews/);
   assert.match(userScript, /Education &amp; skills/);
-  assert.match(page, /id="settings-cv-file" type="file" accept="application\/pdf,\.pdf"/);
 });
 
 test("completed-work reviews are optional and do not block another booking", () => {
@@ -28,7 +26,6 @@ test("completed-work reviews are optional and do not block another booking", () 
   assert.doesNotMatch(userScript, /requireCustomerReview\(/);
   assert.match(read("marketplace-growth.js"), /data-dismiss-reviews/);
   assert.match(userScript, /You can book again at any time/);
-  assert.match(page, /id="required-review-reminder"/);
 });
 
 test("account closure removes uploaded provider CV files", () => {

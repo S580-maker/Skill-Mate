@@ -107,20 +107,20 @@ const pass = message => console.log(`PASS ${message}`);
     assert.equal(await evaluate('document.querySelector(".active-view").dataset.view'), "bookings");
     pass("navigation during loading updates the preview and resolves to the requested route");
 
-    // Initial account failures must not masquerade as empty conversations; retry recovers.
+    // Failed reads must not masquerade as empty conversations; retry recovers.
     await run('localStorage.clear()'); // This scenario intentionally has no cached conversations.
-    await harness.open("index.html?fail=provider_directory#messages");
+    await harness.open("index.html?fail=conversation_directory#messages");
     await waitFor('!document.body.classList.contains("app-auth-pending")', 20000);
-    assert.ok(await evaluate('Boolean(document.querySelector("#conversation-list [data-loading-retry]"))'));
+    await waitFor('Boolean(document.querySelector("#conversation-list [data-loading-retry]"))');
     await run('window.__fake.failing.clear(); document.querySelector("#conversation-list [data-loading-retry]").click()');
     await waitFor('document.querySelectorAll("#conversation-list .conversation-item").length > 0', 20000);
-    assert.equal(await evaluate('document.querySelectorAll("[aria-busy=true]").length'), 0);
+    assert.equal(await evaluate('document.querySelectorAll(".active-view [aria-busy=true]").length'), 0);
     pass("conversation failures are distinct from empty data and retry restores content");
 
     // Reopening notifications preserves loaded rows through a failed refresh.
     await run('document.querySelector("#notifications-button").click()');
     await waitFor('document.querySelectorAll(".notification-item").length > 0');
-    await run('document.querySelector("#notifications-modal").close(); window.__fake.delay=300; window.__fake.failing.add("notifications"); document.querySelector("#notifications-button").click()');
+    await run('document.querySelector("#notifications-modal .modal-close").click(); await new Promise(resolve => setTimeout(resolve, 50)); window.__fake.delay=300; window.__fake.failing.add("notifications"); document.querySelector("#notifications-button").click()');
     await wait(180);
     assert.equal(await evaluate('document.querySelectorAll(".notification-item").length'), 1);
     assert.equal(await evaluate('document.querySelectorAll("#notifications-list .sk").length'), 0);
@@ -132,25 +132,6 @@ const pass = message => console.log(`PASS ${message}`);
     pass("notification refresh preserves content; retry neither duplicates nor drops rows");
 
     await run('document.querySelector("#notifications-modal").close()');
-    // Cached details remain interactive while the optional CV has its own busy region.
-    await run(`window.__first=connectedProviders[0];window.__second=connectedProviders[1];
-      window.__first.id="11111111-1111-1111-1111-111111111111";
-      window.__first.cvPath=window.__first.id+"/22222222-2222-2222-2222-222222222222.pdf";
-      appSupabase.storage.from=()=>({createSignedUrl:()=>new Promise(resolve=>window.__finishCV=resolve)});
-      await openProviderProfile(window.__first.id);`);
-    assert.ok(await evaluate('Boolean(document.querySelector("#provider-detail-content .showcase-identity"))'));
-    assert.equal(await evaluate('document.querySelector("#provider-detail-book").disabled'),false);
-    assert.equal(await evaluate('document.querySelector("[data-provider-cv]").getAttribute("aria-busy")'),"true");
-    await harness.screenshot(require('node:path').join(process.env.TEMP || harness.output,'skillflex-detail-loading.png'));
-    await run('await openProviderProfile(window.__second.id);window.__finishCV({data:{signedUrl:"https://example.test/old.pdf"},error:null})');
-    await wait(50);
-    assert.equal(await evaluate('document.querySelector(".showcase-identity h2").textContent'),await evaluate('window.__second.name'));
-    await run('await openProviderProfile(window.__first.id);document.querySelector("#provider-detail-modal").close()');
-    await wait(30);
-    assert.equal(await evaluate('document.querySelector("[data-provider-cv]").hasAttribute("aria-busy")'),false);
-    await run('window.__finishCV({data:null,error:null})');
-    pass("cached service details stay interactive and optional CV reads respect profile changes and closure");
-
     // Admin uses the same real markup, but an explicitly fake admin role. No live auth is bypassed.
     for (const width of widths) {
       await harness.viewport(width);

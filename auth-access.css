@@ -129,6 +129,10 @@
   .auth-about p { top: auto; right: auto; bottom: 100%; left: 0; }
   .auth-access .auth-intro { margin: 14px 0 20px; }
 }
+@media (max-width: 359px) {
+  .board-notes { gap: 6px; }
+  .board-note { padding-inline: 2px; font-size: 12px; letter-spacing: -.03em; }
+}
 @media (prefers-reduced-motion: no-preference) {
   /* The notes are pinned up once, on load. */
   .board-note { animation: note-pin 480ms cubic-bezier(.2, .8, .2, 1) 200ms backwards; }
