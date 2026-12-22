@@ -73,8 +73,8 @@ export function BookingRequestProvider({ children }: { children: ReactNode }) {
   const timezone = target ? data?.scheduled.get(target.providerId) : undefined;
   const hasSchedule = timezone !== undefined;
 
-  // Quote requests and "Negotiate in chat" open the price discussion.
-  const { discuss: openDiscussion } = useNegotiation();
+  // Quote requests open the price discussion; "Negotiate" opens the offer sheet.
+  const { discuss: openDiscussion, negotiate } = useNegotiation();
   const discuss = (providerId: string, serviceId: string, request?: string) => void openDiscussion(providerId, serviceId, request);
   const openBooking = useCallback((providerId: string, serviceId?: string, offer: Agreement | null = null, context = "") => {
     const list = providerServices(providerId);
@@ -278,7 +278,7 @@ export function BookingRequestProvider({ children }: { children: ReactNode }) {
           </details>
           {agreement && <label className="booking-confirm-check" id="booking-confirm-label"><input id="booking-confirm-details" type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /><span>I’ve reviewed the agreed service scope and price. I understand this is a request and the provider still needs to confirm.</span></label>}
           {!quote && negotiable && !agreement && <div id="booking-negotiation-option" className="booking-negotiation-option">
-            <button id="booking-negotiate" className="booking-inline-link" type="button" onClick={() => { close(); discuss(target.providerId, service.id); }}>Prefer a different price? <span>Negotiate in chat</span></button>
+            <button id="booking-negotiate" className="booking-inline-link" type="button" onClick={() => { close(); negotiate(target.providerId, service.id); }}>{priceLabel(service)} · <span>Negotiate</span></button>
           </div>}
           <footer className="booking-submit-footer">
             <p className="booking-availability-note" id="booking-availability-note">{slotNote}</p>

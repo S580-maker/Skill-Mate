@@ -49,6 +49,7 @@ function fakeClient(tables: Record<string, Row[]>, fail: Record<string, { code?:
       if (name.includes("request")) calls.push(`${name}:${JSON.stringify(args)}`);
       if (name === "post_campus_request") tables.campus_request_directory.unshift(request("new", { requester_id: "me", title: args.p_title }));
       if (name === "close_campus_request") tables.campus_request_directory.find(row => row.id === args.p_request_id)!.status = "closed";
+      if (name === "start_request_conversation") tables.conversation_directory = [{ conversation_id: "chat-1", other_user_id: args.p_responder_id, other_user_name: "Esi" }];
       if (name === "respond_campus_request") tables.campus_request_response_directory.push({ id: "r9", request_id: args.p_request_id, responder_id: "me", message: args.p_message, price: args.p_price });
       return { data: name === "start_request_conversation" ? "chat-1" : [], error: null };
     },

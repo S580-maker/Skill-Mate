@@ -15,7 +15,9 @@ import type { Entry } from "./state";
 import { useDiscovery, useMarketplace } from "./state";
 
 export function currency(amount: number | string): string {
-  return `GH₵ ${Number(amount).toLocaleString("en-GH")}`;
+  const value = Number(amount);
+  // Whole cedis stay short; anything else shows both pesewa digits.
+  return `GH₵ ${value.toLocaleString("en-GH", { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 })}`;
 }
 
 export function priceLabel(service: Pick<Entry, "priceType" | "minimumPrice" | "price">): string {

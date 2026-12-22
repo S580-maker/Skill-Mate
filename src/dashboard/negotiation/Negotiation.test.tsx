@@ -5,12 +5,14 @@ import { MyBookings } from "../bookings/MyBookings";
 import { Messages } from "../messages/Messages";
 import { Providers } from "../providers";
 import type { DashboardClient } from "../session";
+import { MAX_ITEM_LABEL, MAX_QUOTE_ITEMS, parseAmount, parseQuote, quoteMessage } from "./quote";
 
 beforeAll(() => {
   window.matchMedia = ((query: string) => ({ matches: false, media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false })) as typeof window.matchMedia;
   HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
   HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
   Element.prototype.scrollTo ??= function scrollTo() {};
+  Element.prototype.scrollIntoView ??= function scrollIntoView() {};
 });
 beforeEach(() => { window.history.replaceState(null, "", "/#messages"); localStorage.clear(); sessionStorage.clear(); });
 afterEach(() => { cleanup(); document.body.className = ""; });
@@ -90,71 +92,158 @@ function setup(options: Parameters<typeof fakeClient>[0] = {}) {
 
 async function settle() { for (let index = 0; index < 8; index += 1) await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); }); }
 
-test("the chat panel shows the service and sends a formal proposal", async () => {
-  const page = setup({ negotiations: [negotiation()] });
+const text = (selector: string) => document.querySelector(selector)?.textContent;
+const plus = () => fireEvent.click(document.querySelector(".chat-plus")!);
+const action = (key: string) => document.querySelector<HTMLButtonElement>(`[data-chat-action='${key}']`);
+
+test("+ then Make an offer sends one offer, however often Send is tapped", async () => {
+  const page = setup();
   await settle();
   page.openChat();
-  expect(page.$(".chat-negotiation-service-name").textContent).toBe("Logo design");
-  expect(page.$(".chat-negotiation-listed-price").textContent).toBe("GH₵ 100 listed");
-  expect(page.$(".chat-negotiation-state").textContent).toBe("Negotiation open");
-  fireEvent.click(page.button("Propose Price"));
-  expect(page.$("#price-offer-modal").hasAttribute("open")).toBe(true);
-  fireEvent.change(page.$("#price-offer-amount"), { target: { value: "80" } });
-  fireEvent.submit(page.$("#price-offer-form"));
+  expect(text(".price-line-price")).toBe("GH₵ 100 · Negotiate");
+  plus();
+  expect(action("quote")).toBeNull();
+  expect(action("booking")).toBeNull();
+  fireEvent.click(action("offer")!);
   await settle();
-  expect(page.calls).toContain("rpc:create_price_negotiation:80");
+  expect(document.activeElement?.id).toBe("price-offer-amount");
+  expect(text(".offer-form-price")).toBe("Listed price GH₵ 100");
+  fireEvent.change(page.$("#price-offer-amount"), { target: { value: "80" } });
+  for (let taps = 0; taps < 3; taps += 1) fireEvent.submit(page.$("#price-offer-form"));
+  await settle();
+  expect(page.calls.filter(call => call.startsWith("rpc:create_price_negotiation"))).toEqual(["rpc:create_price_negotiation:80"]);
   expect(page.$("#price-offer-modal").hasAttribute("open")).toBe(false);
-  expect(page.$(".chat-proposal-card .chat-proposal-amount").textContent).toBe("GH₵ 80");
-  expect(page.$(".chat-negotiation-state").textContent).toBe("Offer pending");
+  expect(text(".offer-card .offer-amount")).toBe("GH₵ 80");
+  expect(text(".offer-status")).toBe("Pending");
+  expect(text(".offer-actions")).toBeUndefined();
+  expect(text(".price-line-status")).toBe("Waiting for a reply");
+  // One offer waits at a time, so there is nothing left behind the +.
+  expect(document.querySelector(".chat-plus")).toBeNull();
 });
 
-test("prices with more than two decimals are refused", async () => {
-  const page = setup({ negotiations: [negotiation()] });
+test("the price line's Negotiate opens the same sheet; bad prices stay in it", async () => {
+  const page = setup();
   await settle();
   page.openChat();
-  fireEvent.click(page.button("Propose Price"));
-  fireEvent.change(page.$("#price-offer-amount"), { target: { value: "80.555" } });
-  fireEvent.submit(page.$("#price-offer-form"));
+  fireEvent.click(page.button("Negotiate"));
   await settle();
+  for (const value of ["", "0", "80.555", "abc", "-5"]) {
+    fireEvent.change(page.$("#price-offer-amount"), { target: { value } });
+    fireEvent.submit(page.$("#price-offer-form"));
+    await settle();
+    expect(text("#price-offer-feedback")).toBe("Enter a price with no more than two decimals.");
+  }
   expect(page.calls.some(call => call.startsWith("rpc:create_price_negotiation"))).toBe(false);
 });
 
-test("accepting the provider's offer agrees the price and offers the booking", async () => {
+test("accepting agrees one price, ends the negotiation and leads to booking", async () => {
   const page = setup({ negotiations: [negotiation()], offers: [offer("o1", "p1", 90)] });
   await settle();
   page.openChat();
-  expect(page.$(".chat-proposal-heading strong").textContent).toBe("Kofi Boateng proposed");
+  expect(text(".offer-who")).toBe("Kofi Boateng’s offer");
+  expect(text(".offer-context")).toBe("Logo design · GH₵ 100 listed");
   fireEvent.click(page.button("Accept"));
+  fireEvent.click(page.button("Decline") ?? document.body);
   await settle();
-  expect(page.calls).toContain("rpc:decide_price_offer:accept");
-  expect(page.$(".chat-negotiation-state").textContent).toBe("Price agreed");
-  expect(page.$(".chat-negotiation-listed-price").textContent).toBe("GH₵ 100 → GH₵ 90");
-  fireEvent.click(page.button("Continue to Booking"));
+  expect(page.calls.filter(call => call.startsWith("rpc:decide"))).toEqual(["rpc:decide_price_offer:accept"]);
+  expect(text(".offer-card[data-status='agreed'] .offer-who")).toBe("✓ Price agreed");
+  expect(text(".offer-amount")).toBe("GH₵ 90");
+  expect(text(".price-line-price")).toBe("GH₵ 90 agreed · GH₵ 100 listed");
+  expect(page.button("Negotiate")).toBeUndefined();
+  fireEvent.click(page.button("Book"));
   await settle();
   expect(page.$("#booking-modal").hasAttribute("open")).toBe(true);
   expect(page.$("#booking-negotiable-badge").textContent).toBe("Agreed");
 });
 
-test("a counteroffer answers the pending offer with the new amount", async () => {
+test("a counteroffer replaces the card and folds the earlier offer away", async () => {
   const page = setup({ negotiations: [negotiation()], offers: [offer("o1", "p1", 90)] });
   await settle();
   page.openChat();
   fireEvent.click(page.button("Counter"));
-  expect(page.$("#price-offer-title").textContent).toBe("Send a counteroffer");
+  await settle();
+  expect(text("#price-offer-title")).toBe("Counter offer");
+  expect(text(".offer-form-price")).toBe("Listed price GH₵ 100 · Their offer GH₵ 90");
   fireEvent.change(page.$("#price-offer-amount"), { target: { value: "70" } });
   fireEvent.submit(page.$("#price-offer-form"));
   await settle();
   expect(page.calls).toContain("rpc:decide_price_offer:counter");
-  expect([...document.querySelectorAll(".chat-proposal-amount")].map(node => node.textContent)).toEqual(["GH₵ 90", "GH₵ 70"]);
+  expect([...document.querySelectorAll(".offer-card .offer-amount")].map(node => node.textContent)).toEqual(["GH₵ 70"]);
+  expect(text(".offer-history li")).toBe("Kofi BoatengGH₵ 90Countered");
 });
 
-test("a fixed-price service shows no proposal and goes straight to booking", async () => {
+test("declining keeps the chat open for a new offer", async () => {
+  const page = setup({ negotiations: [negotiation()], offers: [offer("o1", "p1", 90)] });
+  await settle();
+  page.openChat();
+  fireEvent.click(page.button("Decline"));
+  await settle();
+  expect(page.calls).toContain("rpc:decide_price_offer:reject");
+  expect(text(".offer-status")).toBe("Declined");
+  expect(page.button("Negotiate")).toBeTruthy();
+});
+
+test("a fixed-price service has no negotiation and goes straight to booking", async () => {
   const page = setup({ mode: "fixed" });
   await settle();
   page.openChat();
-  expect(page.$(".chat-negotiation-listed-price").textContent).toBe("Fixed price · GH₵ 100");
-  expect(page.button("Propose Price")).toBeUndefined();
-  fireEvent.click(page.button("Continue to Booking"));
+  expect(text(".price-line-price")).toBe("GH₵ 100 · Fixed price");
+  expect(page.button("Negotiate")).toBeUndefined();
+  expect(document.querySelector(".chat-plus")).toBeNull();
+  fireEvent.click(page.button("Book"));
   await settle();
   expect(page.$("#booking-modal").hasAttribute("open")).toBe(true);
+});
+
+test("the other student's offer appears without a reload", async () => {
+  const data = { negotiations: [] as Record<string, unknown>[], offers: [] as Record<string, unknown>[] };
+  const page = setup(data);
+  await settle();
+  page.openChat();
+  await settle();
+  data.negotiations.push(negotiation());
+  data.offers.push(offer("o1", "p1", 85));
+  await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+  await settle();
+  expect(text(".offer-amount")).toBe("GH₵ 85");
+  expect(text(".price-line-status")).toBe("Offer to answer");
+});
+
+const listed = (extra: Record<string, unknown> = {}) => ({ id: "b1", service_id: "svc-1", provider_id: "p1", customer_id: "me", customer_name: "Ama Mensah", service_title: "Logo design", category: "Design",
+  agreed_price: 100, listed_price: 100, currency: "GHS", scheduled_at: "2027-03-01T10:00:00Z", status: "pending", duration_minutes: 60, payment_status: "not_due", ...extra });
+
+test("a waiting booking can be negotiated and opened; an accepted one cannot be negotiated", async () => {
+  const page = setup({ bookings: [listed()] });
+  await settle();
+  page.openChat();
+  expect(page.button("Negotiate")).toBeTruthy();
+  expect(text(".price-line-status")).toBe("Booking pending");
+  plus();
+  fireEvent.click(action("booking")!);
+  await settle();
+  expect(window.location.hash).toBe("#bookings");
+  cleanup();
+  window.history.replaceState(null, "", "/#messages");
+  const accepted = setup({ bookings: [listed({ provider_accepted_at: "2026-12-20T10:00:00Z", payment_status: "awaiting_payment" })] });
+  await settle();
+  accepted.openChat();
+  expect(accepted.button("Negotiate")).toBeUndefined();
+});
+
+test("a cancelled booking's price is history: the next order starts fresh", async () => {
+  const page = setup({ negotiations: [negotiation({ state: "agreed", agreed_price: 90, accepted_offer_id: "o1" })], offers: [offer("o1", "p1", 90, "accepted")],
+    bookings: [listed({ status: "cancelled", agreed_price: 90, price_negotiation_id: "n1" })] });
+  await settle();
+  page.openChat();
+  expect(text(".price-line-price")).toBe("GH₵ 100 · Negotiate");
+  expect(document.querySelectorAll(".offer-card")).toHaveLength(1);
+});
+
+test("a quote only counts as items when they add up to the offer", () => {
+  const message = quoteMessage([{ label: "Labour", amount: 50 }, { label: "Taxi: return", amount: 20.5 }]);
+  expect(parseQuote(message, 70.5)).toEqual([{ label: "Labour", amount: 50 }, { label: "Taxi: return", amount: 20.5 }]);
+  expect(parseQuote(message, 60)).toBeNull();
+  expect(parseQuote("Quote please", 60)).toBeNull();
+  expect(quoteMessage(Array.from({ length: MAX_QUOTE_ITEMS }, () => ({ label: "x".repeat(MAX_ITEM_LABEL), amount: 9999999.99 }))).length).toBeLessThanOrEqual(500);
+  expect([parseAmount("12.5"), parseAmount("12.555"), parseAmount("1e5"), parseAmount(" 7 ")]).toEqual([12.5, null, null, 7]);
 });

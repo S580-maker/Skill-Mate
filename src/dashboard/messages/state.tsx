@@ -41,6 +41,10 @@ type MessagesValue = {
   ensureChat(chatId: string, otherId: string, name: string): Promise<void>;
   // Sends through the outbox and resolves whether the server confirmed it.
   sendAndWait(chatId: string, text: string): Promise<boolean>;
+  // Tells the other student that a price offer in this chat changed, and
+  // reports the same from them. It carries no data: the listener re-reads.
+  announcePrice(chatId: string): void;
+  onPriceChange(listener: () => void): () => void;
 };
 
 const MessagesContext = createContext<MessagesValue | null>(null);
@@ -219,6 +223,9 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
           window.clearTimeout(typingTimer);
           setChatPresence({ typing: Boolean(payload.typing) });
           if (payload.typing) typingTimer = window.setTimeout(() => setChatPresence({ typing: false }), 2500);
+        })
+        .on("broadcast", { event: "price" }, ({ payload }) => {
+          if (payload?.sender_id === otherId) priceListeners.current.forEach(listener => listener());
         });
       channel.current = { id: chatId, channel: live };
       live.subscribe(async (status, error) => {
@@ -254,17 +261,37 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
     };
   }, [activeId, client, markDelivered, otherBlocked, otherId, page, profile.id, refreshChat]);
 
-  // Fallback polling while the live channel is down, and on returning to the tab.
+  // The live channel covers only the open chat. While Messages is showing, the
+  // other chats (and the open one, if its channel is down) are re-read on
+  // arriving, on returning to the tab or the network, and every half minute.
+  const ready = useRef(false);
+  ready.current = load.state === "ready";
   useEffect(() => {
-    if (!client) return;
+    if (!client || page !== "messages") return;
+    let reading = false;
     const tick = () => {
-      if (document.hidden || page !== "messages" || !activeId || !fallback.current.has(activeId)) return;
-      fetchAll().catch(error => console.error("Could not refresh Skill Flex messages.", error));
+      if (document.hidden || reading || !ready.current) return;
+      reading = true;
+      fetchAll().catch(error => console.error("Could not refresh Skill Flex messages.", error)).finally(() => { reading = false; });
     };
+    tick();
     const interval = window.setInterval(tick, 30000);
     document.addEventListener("visibilitychange", tick);
-    return () => { window.clearInterval(interval); document.removeEventListener("visibilitychange", tick); };
-  }, [activeId, client, fetchAll, page]);
+    window.addEventListener("online", tick);
+    return () => { window.clearInterval(interval); document.removeEventListener("visibilitychange", tick); window.removeEventListener("online", tick); };
+  }, [client, fetchAll, page]);
+
+  const priceListeners = useRef(new Set<() => void>());
+  const onPriceChange = useCallback((listener: () => void) => {
+    priceListeners.current.add(listener);
+    return () => { priceListeners.current.delete(listener); };
+  }, []);
+  const announcePrice = useCallback((chatId: string) => {
+    const current = channel.current;
+    if (!current || current.id !== chatId) return;
+    void Promise.resolve(current.channel.send({ type: "broadcast", event: "price", payload: { sender_id: profile.id } }))
+      .catch(error => console.error("Could not announce a price change.", error));
+  }, [profile.id]);
 
   const broadcastTyping = useCallback(async (chatId: string, typing: boolean) => {
     const current = channel.current;
@@ -452,8 +479,8 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
   const value = useMemo<MessagesValue>(() => ({
     load, chats: visibleChats, activeId, setActive: setActiveId, presence: activePresence, hidden, hide, unread,
     hasOlder: chatId => Boolean(older.get(chatId)), loadOlder, send, retry, draft: chatId => drafts[chatId] || "", setDraft, typing,
-    openWith, openChat, startWith, refresh, ensureChat: addChat, sendAndWait,
+    openWith, openChat, startWith, refresh, ensureChat: addChat, sendAndWait, announcePrice, onPriceChange,
   }), [load, visibleChats, activeId, activePresence, hidden, hide, unread, older, loadOlder, send, retry, drafts, setDraft, typing,
-    openWith, openChat, startWith, refresh, addChat, sendAndWait]);
+    openWith, openChat, startWith, refresh, addChat, sendAndWait, announcePrice, onPriceChange]);
   return <MessagesContext.Provider value={value}>{children}</MessagesContext.Provider>;
 }

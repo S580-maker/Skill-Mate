@@ -12,6 +12,7 @@
   --navy: #102d72;
   --sky: #d5e3fc;
   --mint: #cdeedd;
+  --focus-ring: #4a78d6;
   --card-shadow: 0 1px 2px #0b1f520f, 0 8px 20px -14px #0b1f5240;
   --marketplace-highlight: var(--sky);
   --marketplace-highlight-ink: var(--navy);
@@ -206,6 +207,72 @@ body { background: var(--bg); }
 .conversation-copy small { font-size: 14px; }
 .conversation-time { color: var(--muted); font-size: 13px; }
 .unread-badge { display: grid; min-width: 22px; height: 22px; padding: 0 6px; place-items: center; border-radius: 11px; color: var(--on-main); background: var(--main); font-size: 13px; font-weight: 700; line-height: 1; }
+
+/* Price negotiation: one line above the chat, compact offer cards, sheets */
+.price-line { display: flex; align-items: center; gap: 10px; padding: 9px 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.price-line-copy { display: grid; min-width: 0; flex: 1; gap: 1px; }
+.price-line-copy > strong { overflow: hidden; color: var(--dark); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.price-line-price { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.price-line-price b { color: var(--dark); font-weight: 600; }
+.price-line-negotiate { min-height: 0; margin: -10px -8px; padding: 10px 8px; border: 0; color: var(--main); background: none; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.price-line-status { flex: none; padding: 4px 10px; border-radius: 999px; color: var(--main); background: var(--main-soft); font-size: 12px; font-weight: 600; }
+.price-line .button { flex: none; min-height: 44px; }
+.price-line-status[data-status="pending"], .offer-card[data-status="pending"] .offer-status { color: #8a4b08; background: #fdf0d2; }
+:root[data-theme="dark"] :is(.price-line-status[data-status="pending"], .offer-card[data-status="pending"] .offer-status) { color: #f8cf7a; background: #3b2f16; }
+.offer-card { display: grid; width: min(290px, 88%); align-self: flex-start; gap: 3px; margin: 6px 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 16px; color: var(--dark); background: var(--surface); }
+.offer-card.offer-mine { align-self: flex-end; }
+.offer-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.offer-who { overflow: hidden; color: var(--muted); font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.offer-status { flex: none; padding: 2px 9px; border-radius: 999px; color: var(--muted); background: var(--bg); font-size: 12px; font-weight: 600; }
+.offer-card[data-status="rejected"] .offer-status { color: #a4262c; background: #fbe4e5; }
+:root[data-theme="dark"] .offer-card[data-status="rejected"] .offer-status { color: #ffb0b0; background: #42222c; }
+.offer-card[data-status="agreed"] { border-color: #8fcfae; background: #edf9f2; }
+.offer-card[data-status="agreed"] .offer-who { color: #0f6b38; }
+:root[data-theme="dark"] .offer-card[data-status="agreed"] { border-color: #2f6b52; background: #16332f; }
+:root[data-theme="dark"] .offer-card[data-status="agreed"] .offer-who { color: #8be0b4; }
+.offer-amount { font-size: 22px; letter-spacing: -.02em; line-height: 1.25; }
+.offer-context, .offer-minimum { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.offer-note { margin: 4px 0 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.offer-quote { display: grid; gap: 4px; margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--border); font-size: 13px; }
+.offer-quote > div { display: flex; justify-content: space-between; gap: 12px; }
+.offer-quote dt { min-width: 0; color: var(--muted); overflow-wrap: anywhere; }
+.offer-quote dd { margin: 0; white-space: nowrap; }
+.offer-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.offer-actions .button { min-height: 44px; padding-inline: 4px; font-size: 14px; }
+.offer-actions .offer-decline { color: var(--danger); }
+.offer-history { margin-top: 4px; font-size: 12px; }
+.offer-history summary { padding: 6px 0; color: var(--muted); font-weight: 600; cursor: pointer; }
+.offer-history ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.offer-history li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; color: var(--muted); }
+.chat-plus svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.chat-action-list { display: grid; gap: 8px; margin-top: 14px; }
+.chat-action-list button { display: grid; min-height: 60px; align-content: center; gap: 1px; padding: 10px 16px; border: 1px solid var(--border); border-radius: 14px; color: var(--dark); background: var(--surface); font: inherit; text-align: left; cursor: pointer; }
+.chat-action-list button:hover { border-color: var(--control-border); background: var(--main-soft); }
+.chat-action-list strong { font-size: 15px; }
+.chat-action-list small { color: var(--muted); font-size: 13px; }
+.offer-form { display: grid; gap: 14px; }
+.offer-form h2 { margin: 0; }
+.offer-form-service { font-size: 15px; }
+.offer-form-price, .quote-total { margin: 0; color: var(--muted); font-size: 14px; }
+.offer-form-service + .offer-form-price { margin-top: -10px; }
+.offer-form-price strong, .quote-total strong { color: var(--dark); }
+.offer-form-amount > span { display: flex; align-items: center; gap: 8px; padding: 0 16px; border: 1px solid var(--control-border); border-radius: 14px; background: var(--surface); font-size: 22px; font-weight: 700; }
+.offer-form-amount > span:focus-within { border-color: var(--main); box-shadow: 0 0 0 1px var(--main); }
+.app-modal .offer-form-amount input { min-width: 0; min-height: 60px; flex: 1; padding: 0; border: 0; outline: 0; color: var(--dark); background: none; box-shadow: none; font-size: 28px; font-weight: 700; }
+.quote-lines { display: grid; gap: 8px; }
+.quote-line { display: grid; grid-template-columns: minmax(0, 1fr) 104px 40px; gap: 6px; }
+.quote-line input { min-width: 0; min-height: 46px; padding: 8px 12px; border: 1px solid var(--control-border); border-radius: 10px; color: var(--dark); background: var(--surface); }
+.quote-line button { border: 0; border-radius: 10px; color: var(--muted); background: none; font-size: 20px; cursor: pointer; }
+.quote-add { justify-self: start; min-height: 44px; }
+.quote-total { display: flex; justify-content: space-between; font-size: 16px; }
+.offer-form .modal-submit { margin: 0; }
+
+/* Bottom sheets end above an iPhone's keyboard (useVisibleArea in Dashboard.tsx). */
+body.mobile-keyboard-open dialog.app-modal[open] { bottom: var(--mobile-nav-viewport-bottom, 0px); max-height: calc(var(--chat-visual-height, 100dvh) - 12px); }
+
+/* Own messages: one solid navy, readable in both themes */
+.chat-outgoing .chat-bubble, :root[data-theme="dark"] .chat-outgoing .chat-bubble { border-color: transparent; color: #fff; background: #24478f; }
+.chat-outgoing .chat-bubble :is(p, time, .chat-time, .chat-ticks, .chat-read-status) { color: inherit; }
 
 /* The chat fills the window instead of running off its bottom edge. */
 @media (min-width: 769px) { .messages-layout { height: max(460px, calc(100dvh - 236px)); min-height: 0; } }

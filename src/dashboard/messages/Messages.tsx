@@ -5,6 +5,7 @@
 // #chat-panel handlers in user.js. The price panel arrives with negotiation.
 import { useChatPriceExtras } from "../negotiation/ChatPrice";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { Modal } from "../account/Modal";
 import { useAccount } from "../account/state";
 import { useActions } from "../actions";
 import { useDashboard } from "../Dashboard";
@@ -21,11 +22,13 @@ function conversationTime(message: Message | undefined): string {
   return label === "Today" ? formatChatTime(message.createdAt) : label;
 }
 
-// Optional extra content above the thread (the price panel) and inside the
-// timeline (price offer cards), supplied by the negotiation feature.
+// Optional extra content above the thread (the price line), inside the timeline
+// (price offer cards) and behind the + button, supplied by the negotiation feature.
+export type ChatAction = { key: string; label: string; hint: string; onSelect(): void };
 export type ChatExtras = {
   panel?(chat: Chat): ReactNode;
   timeline?(chat: Chat): { createdAt: string; key: string; node: ReactNode }[];
+  actions?(chat: Chat): ChatAction[];
 };
 
 export function Messages({ extras: given }: { extras?: ChatExtras }) {
@@ -97,6 +100,8 @@ function ChatThread({ chat, extras }: { chat: Chat; extras: ChatExtras }) {
   const [text, setText] = useState(() => messages.draft(chat.id));
   const [replyId, setReplyId] = useState<string | null>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const actions = extras.actions?.(chat) || [];
   const [menu, setMenu] = useState<{ message: Message; x: number; y: number } | null>(null);
   const [showJump, setShowJump] = useState(false);
   const nearBottom = useRef(true);
@@ -111,14 +116,24 @@ function ChatThread({ chat, extras }: { chat: Chat; extras: ChatExtras }) {
     || (left.message && !right.message ? -1 : !left.message && right.message ? 1 : left.index - right.index)), [chat, extras, shown]);
 
   // Scroll: stay at the bottom unless the reader scrolled up; keep the
-  // position when older messages are added above.
+  // position when older messages are added above. A newer price offer replaces
+  // its card, so the last entry counts as well as the number of entries.
+  const newest = timeline.at(-1);
   useLayoutEffect(() => {
     const element = scroller.current;
     if (!element) return;
     if (anchor.current) { element.scrollTop = anchor.current.top + element.scrollHeight - anchor.current.height; anchor.current = null; }
     else if (nearBottom.current) element.scrollTop = element.scrollHeight;
     else setShowJump(true);
-  }, [timeline.length]);
+  }, [timeline.length, newest?.key, newest?.createdAt]);
+  // The list gets shorter when a phone's keyboard opens: keep the newest entry in view.
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => { if (nearBottom.current) element.scrollTop = element.scrollHeight; });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   useLayoutEffect(() => {
     const element = input.current;
     if (!element) return;
@@ -233,12 +248,19 @@ function ChatThread({ chat, extras }: { chat: Chat; extras: ChatExtras }) {
           }}>{emoji}</button>)}
         </div>
         <span className="chat-compose-controls">
+          {actions.length > 0 && <button type="button" className="chat-icon-button chat-plus" aria-label="More actions" aria-haspopup="dialog" onClick={() => { setEmojiOpen(false); setActionsOpen(true); }}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>}
           <button type="button" className="chat-icon-button" aria-label="Choose emoji" onClick={() => setEmojiOpen(open => !open)}>☺</button>
           <textarea ref={input} name="message" maxLength={500} rows={1} required placeholder="Write a message..." aria-label="Message" value={text}
             onChange={event => { setText(event.target.value); messages.setDraft(chat.id, event.target.value); messages.typing(chat.id); }} onKeyDown={onKeyDown} />
           <button type="submit" className="chat-send" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10.8 13.2M21 3l-6.5 18-3.7-7.8L3 9.5 21 3Z" /></svg></button>
         </span>
       </form>
+      <Modal id="chat-actions" className="chat-price-sheet" open={actionsOpen} onClose={() => setActionsOpen(false)} labelledBy="chat-actions-title">
+        <h2 id="chat-actions-title">With {chat.name}</h2>
+        <div className="chat-action-list">{actions.map(action => (
+          <button key={action.key} type="button" data-chat-action={action.key} onClick={() => { setActionsOpen(false); action.onSelect(); }}><strong>{action.label}</strong><small>{action.hint}</small></button>))}</div>
+      </Modal>
       {menu && <ContextMenu x={menu.x} y={menu.y} onAction={menuAction} />}
     </>
   );

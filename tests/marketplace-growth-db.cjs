@@ -90,6 +90,7 @@ async function main() {
   await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261210155925_admin_telegram_delivery_and_digest.sql"), "utf8"));
   await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261210164752_admin_telegram_booking_actions.sql"), "utf8"));
   await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261210175348_telegram_admin_onboarding.sql"), "utf8"));
+  await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261222130000_agreed_price_updates_waiting_booking.sql"), "utf8"));
   console.log("PASS database migrations compile against PostgreSQL");
   for (const [name, id] of Object.entries(users)) {
     await db.query("insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)", [id, `${name}@example.test`, JSON.stringify({ full_name: name, university: name === "outsider" ? "Other University" : "University of Ghana" })]);
@@ -393,6 +394,86 @@ async function main() {
 
   await db.exec("reset role");
   const negotiatedConversation = (await rows("insert into public.conversations default values returning id"))[0].id;
+  // Chat offers in both directions, and what an agreement may do to a booking.
+  {
+    // The outsider sells here: unlike the provider, they publish no fixed hours.
+    const offersConversation = (await rows("insert into public.conversations default values returning id"))[0].id;
+    await db.query("insert into public.conversation_members(conversation_id,user_id) values($1,$2),($1,$3)", [offersConversation, users.responder, users.outsider]);
+    const offerService = async (title, mode, minimum = null) => {
+      await db.exec("reset role");
+      const id = (await rows("insert into public.services(provider_id,title,category,description,price,currency,negotiation_mode) values($1,$2,'Design','A service used to test chat offers.',100,'GHS',$3) returning id", [users.outsider, title, mode]))[0].id;
+      if (minimum) await db.query("insert into public.service_negotiation_settings(service_id,provider_id,minimum_price) values($1,$2,$3)", [id, users.outsider, minimum]);
+      return id;
+    };
+    const makeOffer = (service, amount) => rows("select public.create_price_negotiation($1,$2,$3,'') as id", [service, offersConversation, amount]).then(result => result[0].id);
+    const pendingOffer = negotiation => rows("select id, amount from public.price_offers where negotiation_id=$1 and status='pending'", [negotiation]).then(result => result[0]);
+    const requestBooking = async (service, days) => {
+      await asUser("responder");
+      return (await rows("insert into public.bookings(service_id,customer_id,provider_id,scheduled_at,agreed_price,listed_price,currency) values($1,$2,$3,now()+make_interval(days=>$4),100,100,'GHS') returning id", [service, users.responder, users.outsider, days]))[0].id;
+    };
+    const bookingPrice = id => rows("select agreed_price::float as agreed, listed_price::float as listed, price_negotiation_id as negotiation, payment_status, status from public.booking_directory where id=$1", [id]).then(result => result[0]);
+
+    const bargained = await offerService("Poster design", "negotiation", 60);
+    const waitingBooking = await requestBooking(bargained, 40);
+    const round = await makeOffer(bargained, 50);
+    const lowOffer = await pendingOffer(round);
+    await rejects("select public.decide_price_offer($1,'accept',null,'')", [lowOffer.id], /Only the other negotiation participant/);
+    await asUser("customer");
+    await rejects("select public.decide_price_offer($1,'accept',null,'')", [lowOffer.id], /Only the other negotiation participant/);
+    assert.equal((await rows("select id from public.price_offers where negotiation_id=$1", [round])).length, 0, "outsiders cannot read offers");
+    await asUser("outsider");
+    await rejects("select public.decide_price_offer($1,'accept',null,'')", [lowOffer.id], /below the provider minimum/);
+    await rejects("select public.decide_price_offer($1,'counter',55,'')", [lowOffer.id], /below your minimum/);
+    await db.query("select public.decide_price_offer($1,'counter',80,'')", [lowOffer.id]);
+    await rejects("select public.decide_price_offer($1,'counter',75,'')", [lowOffer.id], /already been answered/);
+    await asUser("responder");
+    await db.query("select public.decide_price_offer($1,'counter',70,'')", [(await pendingOffer(round)).id]);
+    assert.deepEqual((await rows("select status from public.price_offers where negotiation_id=$1 order by created_at, amount", [round])).map(row => row.status).sort(), ["countered", "countered", "pending"], "one offer waits at a time");
+    assert.equal((await bookingPrice(waitingBooking)).agreed, 100, "an offer alone never changes a booking");
+    await asUser("outsider");
+    await db.query("select public.decide_price_offer($1,'accept',null,'')", [(await pendingOffer(round)).id]);
+    for (const person of ["outsider", "responder"]) {
+      await asUser(person);
+      assert.deepEqual(await bookingPrice(waitingBooking), { agreed: 70, listed: 100, negotiation: round, payment_status: "not_due", status: "pending" }, `${person} sees the agreed price on the waiting booking`);
+    }
+    await asUser("responder");
+    await rejects("select public.create_price_negotiation($1,$2,65,'')", [bargained, offersConversation], /already been agreed/);
+    assert.equal((await rows("select id from public.create_booking_from_price_agreement($1,now()+interval '50 days','','')", [round]))[0].id, waitingBooking, "booking the agreement again reuses the same booking");
+    await db.exec("reset role");
+    await rejects("update public.bookings set agreed_price=10 where id=$1", [waitingBooking], /cannot be changed after booking/);
+
+    const declined = await offerService("Flyer design", "negotiation");
+    await asUser("outsider");
+    const providerRound = await makeOffer(declined, 90);
+    await asUser("responder");
+    await db.query("select public.decide_price_offer($1,'reject',null,'')", [(await pendingOffer(providerRound)).id]);
+    assert.equal(await makeOffer(declined, 85), providerRound, "a declined offer leaves the round open for a new one");
+
+    const acceptedService = await offerService("Logo refresh", "negotiation");
+    const acceptedBooking = await requestBooking(acceptedService, 42);
+    await asUser("outsider");
+    await db.query("select public.accept_booking_request($1)", [acceptedBooking]);
+    await asUser("responder");
+    const late = await makeOffer(acceptedService, 80);
+    await asUser("outsider");
+    await db.query("select public.decide_price_offer($1,'accept',null,'')", [(await pendingOffer(late)).id]);
+    const untouched = await bookingPrice(acceptedBooking);
+    assert.equal(untouched.agreed, 100, "a booking the provider already accepted keeps the price to be paid");
+    assert.equal(untouched.negotiation, null);
+
+    const twice = await offerService("Business cards", "negotiation");
+    const twins = [await requestBooking(twice, 44), await requestBooking(twice, 45)];
+    const unclear = await makeOffer(twice, 80);
+    await asUser("outsider");
+    await db.query("select public.decide_price_offer($1,'accept',null,'')", [(await pendingOffer(unclear)).id]);
+    for (const id of twins) assert.equal((await bookingPrice(id)).agreed, 100, "two waiting requests are never guessed between");
+
+    const fixedService = await offerService("Fixed print", "fixed");
+    await asUser("responder");
+    await rejects("select public.create_price_negotiation($1,$2,50,'')", [fixedService, offersConversation], /unavailable for price negotiation/);
+    await db.exec("reset role");
+    console.log("PASS chat offers: both directions, minimum, one waiting offer, declines, fixed prices and the waiting booking's price");
+  }
   const negotiatedService = (await rows(
     "insert into public.services(provider_id,title,category,description,price,currency,negotiation_mode) values($1,'Negotiated laptop care','Tech help','A custom laptop service with an agreed scope.',50,'GHS','negotiation') returning id",
     [users.provider],
