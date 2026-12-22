@@ -187,7 +187,7 @@ async function main() {
     assert.equal(await evaluate('document.querySelector("#apple-signin")'), null, "Apple sign-in has been removed");
     assert.equal(await evaluate('document.querySelector("#confirm-password-field").hidden'), true);
     await screenshot("signup-390");
-    await evaluate('document.querySelector("#auth-name").value="Test Student";document.querySelector("#auth-university").value="University of Ghana";document.querySelector("#auth-email").value="student@example.test";document.querySelector("#auth-password").value="test-password-123";document.querySelector("#auth-consent").checked=true;document.querySelector("#auth-form").requestSubmit()');
+    await evaluate('document.querySelector("#auth-name").value="Test Student";document.querySelector("#auth-university").value="University of Ghana";document.querySelector("#auth-email").value="student@example.test";document.querySelector("#auth-password").value="test-password-123";document.querySelector("#auth-consent").click();document.querySelector("#auth-form").requestSubmit()');
     await wait(100);
     assert.equal(await evaluate('window.__signupCalls.length'), 1);
     assert.equal(await evaluate('"student_id_number" in window.__signupCalls[0]'), false);
@@ -253,7 +253,7 @@ async function main() {
     await evaluate("sessionStorage.clear()"); // Earlier flows leave a sign-in in progress.
     await navigate("login.html");
     await checkWidth("390:google-signin");
-    await evaluate('document.querySelector("#auth-consent").checked=true;document.querySelector("#google-signin").click()');
+    await evaluate('document.querySelector("#auth-consent").click();document.querySelector("#google-signin").click()');
     assert.equal(await evaluate('window.__authCalls[0].provider'), "google");
     assert.equal(await evaluate('new URL(window.__authCalls[0].options.redirectTo).pathname.endsWith("/login.html")'), true);
     assert.equal(await evaluate('new URL(window.__authCalls[0].options.redirectTo).searchParams.get("skillflex-google-otp")'), "1", "OAuth callback preserves the Google verification flow");
@@ -329,10 +329,11 @@ async function main() {
   await verifyOtpFlow();
   await navigate("login.html");
   assert.equal(await evaluate('document.querySelectorAll(".auth-social-buttons button").length'), 1);
+  assert.ok(await evaluate('document.querySelector("#auth-consent").getClientRects().length>0'), "the policy checkbox is visible before anything is pressed");
   await evaluate('document.querySelector("#google-signin").click()');
-  assert.equal(await evaluate('document.querySelector("#consent-field").hidden'), false);
+  assert.equal(await evaluate('document.activeElement.id+" "+(document.querySelector("#google-signin").getBoundingClientRect().top-document.querySelector("#auth-consent").getBoundingClientRect().bottom<160)'), "auth-consent true", "the policy checkbox is right above the Google button");
   assert.equal(await evaluate('window.__authCalls.length'), 0);
-  await evaluate('document.querySelector("#auth-consent").checked=true;document.querySelector("#google-signin").click()');
+  await evaluate('document.querySelector("#auth-consent").click();document.querySelector("#google-signin").click()');
   assert.equal(await evaluate('window.__authCalls[0].provider'), "google");
   assert.equal(await evaluate('new URL(window.__authCalls[0].options.redirectTo).pathname.endsWith("/login.html")'), true, "Google returns to the verification page before entering the app");
   await evaluate('__authStateChange("SIGNED_IN",{access_token:"google-access",refresh_token:"google-refresh",expires_in:3600})');
