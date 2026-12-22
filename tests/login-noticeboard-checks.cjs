@@ -8,6 +8,7 @@ module.exports = async ({ call, evaluate, navigate, wait, screenshot, checkWidth
       assert.equal(await evaluate('document.body.dataset.authMode'), mode);
       // The noticeboard: a chosen note changes the headline, every headline fits, and the form stays put.
       const formTop = () => evaluate('document.querySelector("#auth-form").getBoundingClientRect().top + scrollY');
+      await evaluate('document.fonts.ready.then(() => true)'); // A late font would move the form.
       const top = await formTop(), headline = await evaluate('document.querySelector(".board-paper h1").textContent');
       for (let note = 0; note < await evaluate('document.querySelectorAll(".board-note").length'); note++) {
         if (!await evaluate(`document.querySelectorAll(".board-note")[${note}].offsetWidth`)) continue;
