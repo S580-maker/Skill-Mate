@@ -59,3 +59,11 @@ test("Vercel maps only the public root to the landing page and retains API rewri
   assert.ok(config.rewrites.some(rule => rule.source === "/api/:path*" && rule.destination === "/api/index?path=:path*"));
   assert.ok(!config.rewrites.some(rule => rule.source === "/index.html" || rule.source === "/login.html"));
 });
+
+test("the dashboard loads Paystack without an integrity check", () => {
+  // Paystack sends no CORS header, so browsers block a tag with integrity and checkout cannot open.
+  const html = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "index.html"), "utf8");
+  const tag = html.match(/<script[^>]*js\.paystack\.co[^>]*>/)?.[0];
+  assert.ok(tag);
+  assert.doesNotMatch(tag, /integrity|crossorigin/);
+});

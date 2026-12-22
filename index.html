@@ -9,7 +9,8 @@
     <link rel="preload" href="/assets/fonts/space-grotesk-latin-variable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/src/dashboard/styles.css" />
     <script src="theme.js?v=2"></script>
-    <!-- Used only when a student pays, so it never delays the dashboard. -->
+    <!-- Used only when a student pays, so it never delays the dashboard. No
+         integrity attribute: Paystack sends no CORS header, so browsers would block it. -->
     <script async src="https://js.paystack.co/v1/inline.js"></script>
     <script type="module" src="/src/dashboard/main.tsx"></script>
   </head>

@@ -48,6 +48,7 @@ const { app } = require("../server");
     await harness.call("Network.setCookie", { name: "skillflex_session", value: token, url: base });
     await harness.call("Page.navigate", { url: `${base}/admin.html` });
     await harness.waitFor('document.body.classList.contains("admin-ready")', 15000);
+    assert.equal(await harness.evaluate('document.querySelector("#admin-auth-gate").hidden'), true);
     assert.equal(await harness.evaluate('typeof window.supabase?.createClient'), "function");
     assert.equal(await harness.evaluate('Boolean(window.skillflexSupabase)'), true);
     assert.deepEqual(await harness.evaluate('window.__csp'), []);

@@ -68,8 +68,13 @@ function encryptSession(session) {
 function decryptSession(envelope) {
   if (envelope?.v !== 1) throw new Error("The pending sign-in session is invalid.");
   const key = deriveSecretKey("challenge-encryption");
-  const decipher = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(envelope.iv, "base64url"));
-  decipher.setAuthTag(Buffer.from(envelope.tag, "base64url"));
+  const iv = Buffer.from(envelope.iv, "base64url");
+  const tag = Buffer.from(envelope.tag, "base64url");
+  if (iv.length !== 12 || tag.length !== 16) {
+    throw new Error("The pending sign-in session is invalid.");
+  }
+  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
+  decipher.setAuthTag(tag);
   const decrypted = Buffer.concat([
     decipher.update(Buffer.from(envelope.data, "base64url")),
     decipher.final(),

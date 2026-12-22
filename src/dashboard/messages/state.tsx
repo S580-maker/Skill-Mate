@@ -232,7 +232,7 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
           if (typeof tracked === "object" && tracked?.error) console.error("Could not publish Skill Flex chat presence.", tracked.error);
           markDelivered(chatId).catch(deliveryError => console.error("Could not mark existing Skill Flex messages delivered.", deliveryError));
         } else if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) {
-          console.warn(`Skill Flex chat realtime channel ${status.toLowerCase()}; fallback polling is enabled while it reconnects.`, chatId, error || "");
+          console.warn("Skill Flex chat realtime channel status changed; fallback polling is enabled while it reconnects.", { status: status.toLowerCase(), chatId, error: error || "" });
           channel.current = null;
           fallback.current.add(chatId);
           setChatPresence({ online: false, typing: false, connection: "connecting" });
