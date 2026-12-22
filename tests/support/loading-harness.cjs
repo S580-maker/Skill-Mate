@@ -96,7 +96,7 @@ function createServer(siteRoot = root) {
     if (name.startsWith("assets/vendor/")) { res.setHeader("Content-Type", mime[".js"]); res.end(""); return; }
     // A source-tree run serves React pages from the build; a dist run already has them.
     const reactFile = siteRoot === root ? builtReactFile(name) : null;
-    const base = reactFile ? path.join(root, "dist", "public") : siteRoot;
+    const base = reactFile ? path.join(root, "dist") : siteRoot;
     const file = reactFile || path.resolve(siteRoot, name);
     if (!file.startsWith(base + path.sep) || !mime[path.extname(file)] || !/^((react-)?assets[\\/]|[\w.-]+$)/.test(name) || !fs.existsSync(file)) { res.writeHead(404).end(); return; }
     res.setHeader("Content-Type", mime[path.extname(file)]);

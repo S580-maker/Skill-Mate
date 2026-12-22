@@ -298,7 +298,7 @@ Step 9, support, notifications, groups and a signed-in browser check (done, not 
 
 Step 10, saved search (done, not live): Discover restores the search, category and filters after a reload (`src/dashboard/marketplace/discovery.ts`, same storage as `journey-state.js`) and records the `discover` and `search` journey events. The filter fields are controlled, so "View all" also shows in Sort by.
 
-Dashboard redesign (branch `dashboard-redesign`, not live): `src/dashboard/redesign.css` holds the new look. `src/dashboard/styles.css` puts the shared stylesheets in the `base` cascade layer, so `redesign.css` overrides them and `index.html` is unaffected. It matches the landing and login noticeboard (navy, sky, mint). Services without a cover photo show as pinned papers, coloured by `categoryPaper()`. When the page switches, preload `space-grotesk-latin-variable.woff2` in its HTML.
+Dashboard redesign (branch `dashboard-redesign`, not live): `src/dashboard/redesign.css` holds the new look. `src/dashboard/styles.css` puts the shared stylesheets in the `base` cascade layer, so `redesign.css` overrides them and `index.html` is unaffected. Plain white cards on a cool page, navy for actions; a cover without a photo shows its category icon on a tint from `categoryPaper()`.
 
 Step 11, the switch (done on `react-migration-phase-5`; live once merged to `main` and deployed):
 - `index.html` loads `src/dashboard/main.tsx`; its loading screen is prerendered. `dev/dashboard.html` is gone: use `npm run dev:web` and open `/index.html`.
@@ -309,9 +309,13 @@ Step 11, the switch (done on `react-migration-phase-5`; live once merged to `mai
 
 Still to check with a real account before merging to `main`: sign-in, a booking, a Paystack payment, live chat and push notifications.
 
-### Phase 6: admin
+### Phase 6: admin (done on `react-migration-phase-6`, awaiting merge)
 
-Migrate `api/_lib/admin.html` with `admin-auth.js` and `admin-journey.js`. The output goes to the protected path (Invariant 2). Port the `admin-*.test.js` tests.
+- `admin.html` loads `src/admin/main.tsx`. `scripts/build-react.cjs` writes it to `dist/api/_lib/admin.html` only, so the server still sends it after checking the session, the email code and the role. `test:build` fails if it reaches `dist/public`. The source copy `api/_lib/admin.html` is gone.
+- `src/admin/`: `AdminApp.tsx` (access gate, menu, search, export), `sections.tsx`, `dialogs.tsx` and `data.ts` (queries and rules). Only the gate is prerendered, never data.
+- Fixed on the way: Approve could be pressed while a rejection was saving; a photo that could not be deleted was not reported when the refresh failed too; the selected section, the drawer's close button on desktop and dark alerts.
+- In development, Vite serves `/admin.html` without the server gate; the page's own role check and row-level security still apply.
+- `admin-auth.js`, `admin-journey.js` and `script.js` are no longer loaded and stay with their unit tests until Phase 7.
 
 ### Phase 7: cleanup (destructive, separate approval)
 

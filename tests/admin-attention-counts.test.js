@@ -51,17 +51,6 @@ test("admin navigation badges show positive counts and stay hidden when empty or
   assert.equal(bookings.hidden, true);
 });
 
-test("admin navigation has a hidden badge for every actionable queue and hides zero counts in CSS", () => {
-  const html = fs.readFileSync(path.join(root, "admin.html"), "utf8");
-  const vercelHtml = fs.readFileSync(path.join(root, "api/_lib/admin.html"), "utf8");
-  assert.equal(vercelHtml, html);
-
-  for (const section of ["bookings", "students", "verification", "support-tickets", "safety"]) {
-    assert.match(html, new RegExp(`href="#${section}"[\\s\\S]*?<span class="nav-count" hidden><\\/span>`));
-  }
-  assert.match(fs.readFileSync(path.join(root, "styles.css"), "utf8"), /\.nav-count\[hidden\]\s*\{\s*display:\s*none;/);
-});
-
 test("booking badge includes pending requests and client verification tasks, not monthly totals", () => {
   assert.match(authSource, /\.eq\("status", "pending"\)/);
   assert.match(authSource, /\.eq\("status", "confirmed"\)\.not\("provider_completed_at", "is", null\)\.limit\(1\)/);

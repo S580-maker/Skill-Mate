@@ -20,7 +20,7 @@ global.fetch = async (input, options) => {
       : url.pathname.includes("profiles") ? [profile] : [];
   return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
 };
-const { app } = require("../server");
+const { app } = require("../dist/server");
 
 (async () => {
   const server = app.listen(0, "127.0.0.1");
@@ -51,6 +51,15 @@ const { app } = require("../server");
     assert.equal(await harness.evaluate('document.querySelector("#admin-auth-gate").hidden'), true);
     assert.equal(await harness.evaluate('typeof window.supabase?.createClient'), "function");
     assert.equal(await harness.evaluate('Boolean(window.skillflexSupabase)'), true);
+    // Every section opens from the menu, alone, and fits a desktop and a small phone.
+    for (const width of [1280, 320]) {
+      await harness.viewport(width);
+      for (const id of ["bookings", "students", "verification", "support-tickets", "services", "demand-gaps", "safety", "performance", "activity", "overview"]) {
+        await harness.evaluate(`document.querySelector('.side-nav [href="#${id}"]').click()`);
+        await harness.waitFor(`[...document.querySelectorAll(".admin-view")].filter(view => view.getClientRects().length).map(view => view.id).join() === "${id}"`);
+        assert.ok(await harness.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), `${id} fits ${width}px`);
+      }
+    }
     assert.deepEqual(await harness.evaluate('window.__csp'), []);
     assert.deepEqual(harness.pageErrors, []);
     console.log("PASS protected admin initializes the real local SDK and dashboard under CSP");
