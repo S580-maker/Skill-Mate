@@ -76,7 +76,7 @@ export function ProviderCard({ provider }: { provider: Entry }) {
           {photo && <img className="service-marketplace-cover" src={image} alt="" loading="lazy" decoding="async" onError={() => setCoverFailed(true)} />}
         </button>
         {/* No photo: the service itself is the flyer, and the button under it opens it. */}
-        {!photo && <div className="flyer-face"><h3 className={provider.service.length > 28 ? "is-long" : undefined}>{provider.service}</h3><CategoryIcon category={provider.category} /></div>}
+        {!photo && <div className="flyer-face"><h3 className={provider.service.length > 60 ? "is-very-long" : provider.service.length > 28 ? "is-long" : undefined}>{provider.service}</h3><CategoryIcon category={provider.category} /></div>}
         {own
           ? <span className="own-listing-label">Your listing</span>
           : <button className={`save-button${isSaved ? " is-saved" : ""}${saving ? " is-saving" : ""}`} type="button" aria-pressed={isSaved} disabled={saving} aria-busy={saving || undefined}
