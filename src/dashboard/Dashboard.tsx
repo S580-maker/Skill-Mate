@@ -427,7 +427,7 @@ function Shell({ profile: loadedProfile, env, sections, wrapper: Wrapper = Passt
           <div className="topbar-actions">
             <button className={bell?.ringing ? "icon-button notification-button is-ringing" : "icon-button notification-button"} id="notifications-button" aria-haspopup="dialog" aria-controls="notifications-modal" type="button" aria-label={bell?.count ? `Notifications, ${bell.count} unread` : "Notifications"} onClick={() => bell?.open()}><BellIcon />
               <span className="notification-count" aria-hidden="true" hidden={!bell?.count}>{(bell?.count ?? 0) > 99 ? "99+" : bell?.count}</span></button>
-            <a className="student-profile-link" id="student-profile-link" href="#profile-settings" data-page-link="profile-settings" aria-label="Open your profile" onClick={go("profile-settings")}>You</a>
+            <a className="student-profile-link" id="student-profile-link" href="#profile-settings" data-page-link="profile-settings" aria-label="Open your profile" onClick={go("profile-settings")}>{initialsFor(profile.name)}</a>
           </div>
         </header>
         <button className="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Close navigation" hidden={!sidebarOpen} onClick={() => closeSidebar(true)}></button>

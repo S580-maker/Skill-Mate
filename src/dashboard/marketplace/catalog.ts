@@ -45,7 +45,7 @@ const categoryIcons: Record<string, string> = {
   "Moving help": "➜",
 };
 
-// The flyer colour of a category (redesign.css, [data-paper]).
+// The tint of a category (redesign.css, [data-paper]).
 const papers: [RegExp, string][] = [
   [/tutor|academ|language|study/i, "tutoring"], [/design|art|craft/i, "design"], [/writ|proof|transl|cv|resume/i, "writing"],
   [/tech|web|cod|program|repair|data/i, "tech"], [/media|photo|video|edit/i, "media"], [/event|music|dj|decor/i, "events"],
