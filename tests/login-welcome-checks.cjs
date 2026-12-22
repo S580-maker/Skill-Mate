@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readable } = require("./support/readable.cjs");
 module.exports = async ({ call, evaluate, navigate, wait, screenshot, checkWidth }) => {
   for (const width of [320, 390, 768, 1366, 1920]) {
     await call("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: width < 768 });
@@ -20,4 +21,19 @@ module.exports = async ({ call, evaluate, navigate, wait, screenshot, checkWidth
     }
     console.log(`PASS login and signup welcome panel: ${width}px`);
   }
+  // Every account page is readable, with named controls, in both themes.
+  for (const width of [390, 1280]) {
+    await call("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: width < 768 });
+    for (const page of ["login.html", "login.html?mode=signup", "forgot-password.html", "reset.html"]) {
+      await navigate(page);
+      for (const theme of ["light", "dark"]) {
+        await evaluate(`document.documentElement.dataset.theme=${JSON.stringify(theme)}`);
+        await wait(300);
+        // On a phone the theme button overlays the navy panel, which this check cannot see.
+        const problems = (await evaluate(readable)).filter(item => width > 700 || !/[☀☾]$/.test(item));
+        assert.deepEqual(problems, [], `${page} at ${width}px in the ${theme} theme`);
+      }
+    }
+  }
+  console.log("PASS account pages are readable in both themes");
 };

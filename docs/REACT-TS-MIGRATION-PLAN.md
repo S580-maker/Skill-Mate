@@ -309,6 +309,11 @@ Step 11, the switch (done on `react-migration-phase-5`; live once merged to `mai
 
 Still to check with a real account before merging to `main`: sign-in, a booking, a Paystack payment, live chat and push notifications.
 
+Chat price offers (branch `chat-price-offers`): `src/dashboard/negotiation/` shows one price line above the chat ("GH₵100 · Negotiate"), one card per price round, and bottom sheets for an offer, a counteroffer and an itemised quote. The + button beside the message box lists only the actions that apply.
+- It uses the existing `price_negotiations` and `price_offers` tables and functions. A quote is an offer whose note lists items (`quote.ts`); the offer amount is always the price.
+- Offers refresh through a `price` broadcast on the chat's private channel, and every 15 seconds while the chat is open.
+- **Deploy `supabase/migrations/20261222130000_agreed_price_updates_waiting_booking.sql` with it.** An agreed price then updates the one booking request still waiting for the provider. Accepted, paid and group bookings never change. Without it, an agreed price applies only to a new booking.
+
 ### Phase 6: admin (done on `react-migration-phase-6`, awaiting merge)
 
 - `admin.html` loads `src/admin/main.tsx`. `scripts/build-react.cjs` writes it to `dist/api/_lib/admin.html` only, so the server still sends it after checking the session, the email code and the role. `test:build` fails if it reaches `dist/public`. The source copy `api/_lib/admin.html` is gone.

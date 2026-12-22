@@ -9,6 +9,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 const { start } = require("./support/loading-harness.cjs");
+const { readable } = require("./support/readable.cjs");
 const { createFakeSupabase } = require("./support/fake-supabase.cjs");
 const { contentSecurityPolicy, serializePolicy } = require("../api/_lib/content-security-policy");
 
@@ -27,8 +28,8 @@ const notice = (number, extra) => ({ id: uuid(number), user_id: me, kind: "booki
 
 const tables = {
   profiles: [{ id: me, full_name: "Ama Mensah", university: campus, course: "Computer Science", bio: "Third-year student.", campus_verified: false, university_email: "", role: "student", skills: ["Design"], avatar_url: "", onboarding_completed: true, phone_number: "", notify_booking_updates: true, notify_messages: true, cv_path: null, cv_name: null }],
-  provider_directory: [directory(11, kwame, "Kwame Asante", "Tutoring", "Calculus tutoring", 60, { accepts_groups: true }), directory(12, efua, "Efua Boateng", "Design", "Logo design", 120), directory(13, kofi, "Kofi Annan", "Tech help", "Laptop repair", 80)],
-  services: [{ id: uuid(14), provider_id: me, title: "Resume review", category: "Writing", price: 70, description: "One-hour session.", accepts_groups: false, is_active: true, currency: "GHS", negotiation_mode: "fixed", price_type: "fixed", created_at: day(-2) }],
+  provider_directory: [directory(11, kwame, "Kwame Asante", "Tutoring", "Calculus tutoring", 60, { accepts_groups: true, negotiation_mode: "negotiation" }), directory(12, efua, "Efua Boateng", "Design", "Logo design", 120), directory(13, kofi, "Kofi Annan", "Tech help", "Laptop repair", 80)],
+  services: [{ id: uuid(14), provider_id: me, title: "Resume review", category: "Writing", price: 70, description: "One-hour session.", accepts_groups: false, is_active: true, currency: "GHS", negotiation_mode: "negotiation", price_type: "fixed", created_at: day(-2) }],
   booking_directory: [booking(21), booking(22, { service_id: uuid(14), provider_id: me, customer_id: kofi, customer_name: "Kofi Annan", service_title: "Resume review", category: "Writing" }), booking(23, { service_id: uuid(14), provider_id: me, customer_id: efua, customer_name: "Efua Boateng", service_title: "Resume review", status: "completed", scheduled_at: day(-4), customer_completed_at: day(-3), payment_status: "paid" })],
   conversation_directory: [{ conversation_id: uuid(31), other_user_id: kwame, other_user_name: "Kwame Asante" }],
   messages: [{ id: uuid(41), conversation_id: uuid(31), sender_id: kwame, body: "Hello Ama, are you free?", created_at: day(-1), read_at: null, delivered_at: null, reply_to: null }],
@@ -56,6 +57,24 @@ const functions = {
   respond_campus_request: record("respond_campus_request", args => { db.tables.campus_request_response_directory.push({ id: randomUUID(), request_id: args.p_request_id, responder_id: me, responder_name: "Ama Mensah", message: args.p_message, price: args.p_price, created_at: day(0) }); }),
   accept_booking_request: record("accept_booking_request", ({ p_booking_id }) => { Object.assign(find("booking_directory", p_booking_id), { provider_accepted_at: day(0), payment_status: "awaiting_payment" }); }),
 };
+// The same rules as supabase/migrations: one waiting offer, answered only by the other student.
+const addOffer = (negotiation_id, proposer_id, amount, message = "") => db.tables.price_offers.push({ id: randomUUID(), negotiation_id, proposer_id, amount, message, status: "pending", created_at: new Date().toISOString() });
+functions.create_price_negotiation = record("create_price_negotiation", args => {
+  const service = db.tables.services.find(row => row.id === args.p_service_id) || db.tables.provider_directory.find(row => row.service_id === args.p_service_id);
+  let negotiation = db.tables.price_negotiations.find(row => row.service_id === args.p_service_id && row.state === "open");
+  if (!negotiation) db.tables.price_negotiations.push(negotiation = { id: randomUUID(), service_id: args.p_service_id, provider_id: service.provider_id, customer_id: service.provider_id === me ? kwame : me, conversation_id: args.p_conversation_id, listed_price: service.price, state: "open", agreed_price: null, accepted_offer_id: null, agreed_scope_snapshot: "", created_at: new Date().toISOString() });
+  assert.ok(!db.tables.price_offers.some(row => row.negotiation_id === negotiation.id && row.status === "pending"), "one offer waits at a time");
+  addOffer(negotiation.id, me, args.p_initial_amount, args.p_message);
+  return negotiation.id;
+});
+functions.decide_price_offer = record("decide_price_offer", args => {
+  const offer = find("price_offers", args.p_offer_id);
+  assert.ok(offer.status === "pending" && offer.proposer_id !== me);
+  offer.status = { accept: "accepted", reject: "rejected", counter: "countered" }[args.p_action];
+  if (args.p_action === "counter") addOffer(offer.negotiation_id, me, args.p_counter_amount, args.p_message);
+  if (args.p_action === "accept") Object.assign(find("price_negotiations", offer.negotiation_id), { state: "agreed", agreed_price: offer.amount, accepted_offer_id: offer.id });
+  return offer.id;
+});
 const db = createFakeSupabase({ tables, functions, userId: me });
 const api = {
   "/api/session": () => ({}),
@@ -78,19 +97,6 @@ const server = http.createServer(async (req, res) => {
     res.end(fs.readFileSync(file));
   } catch (error) { db.problems.push(`${req.method} ${req.url}: ${error.stack}`); res.writeHead(500).end(); }
 });
-
-// Runs in the page: visible text under WCAG AA contrast, and controls without a name.
-const readable = `(()=>{const c=document.createElement("canvas").getContext("2d",{willReadFrequently:true});
-  const rgba=v=>{c.clearRect(0,0,1,1);c.fillStyle=v;c.fillRect(0,0,1,1);const d=c.getImageData(0,0,1,1).data;return [d[0],d[1],d[2],d[3]/255]};
-  const over=(a,b)=>a.slice(0,3).map((x,k)=>x*a[3]+b[k]*(1-a[3]));
-  const lum=r=>{const v=r.map(x=>{x/=255;return x<=.03928?x/12.92:((x+.055)/1.055)**2.4});return .2126*v[0]+.7152*v[1]+.0722*v[2]};
-  const out=[],w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
-  while(w.nextNode()){const t=w.currentNode,e=t.parentElement;if(!t.textContent.trim()||!e.getClientRects().length||e.closest("[disabled],script,style,.visually-hidden,option"))continue;
-    const s=getComputedStyle(e);if(s.visibility==="hidden")continue;const stack=[];for(let n=e;n;n=n.parentElement){const b=rgba(getComputedStyle(n).backgroundColor);if(b[3]){stack.push(b);if(b[3]===1)break}}
-    let bg=[255,255,255];for(const b of stack.reverse())bg=over(b,bg);const a=lum(over(rgba(s.color),bg)),b=lum(bg),ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05),size=parseFloat(s.fontSize);
-    if(ratio<(size>=24||(size>=18.66&&+s.fontWeight>=700)?3:4.5))out.push("contrast "+ratio.toFixed(2)+" "+t.textContent.trim().slice(0,30))}
-  for(const e of document.querySelectorAll("button,a,input,select,textarea"))if(e.getClientRects().length&&!e.textContent.trim()&&!e.getAttribute("aria-label")&&!e.getAttribute("aria-labelledby")&&!e.labels?.length&&!e.title)out.push("no name "+e.outerHTML.slice(0,80));
-  return out})()`;
 
 async function main() {
   const page = await start({ server });
@@ -393,6 +399,93 @@ async function main() {
       await evaluate('document.documentElement.dataset.theme="light"');
       await page.viewport(1280);
       assert.deepEqual([...new Set(problems)], []);
+    });
+    await step("Chat offers on a phone: customer offers, provider counters live, customer accepts", async () => {
+      await page.viewport(390);
+      await go("messages");
+      if (!await evaluate(visible("#chat-compose"))) await click(`[data-chat="${uuid(31)}"]`);
+      await shows(".price-line", "GH₵ 60 · Negotiate");
+      const began = Date.now();
+      await click(".chat-plus");
+      await page.wait(350);
+      await page.screenshot(path.join(shots, "offer-actions.png"));
+      await click("[data-chat-action=offer]");
+      await choose("#price-offer-service", uuid(11));
+      await type("#price-offer-amount", "45");
+      await page.wait(300);
+      await page.screenshot(path.join(shots, "offer-sheet.png"));
+      await click("#price-offer-submit");
+      await shows(".offer-card", "Your offer");
+      console.log(`  An offer takes ${((Date.now() - began) / 1000).toFixed(1)} s of taps`);
+      await shows(".price-line", "Waiting for a reply");
+      const [round] = db.tables.price_negotiations;
+      const reply = async (amount, status) => {
+        db.tables.price_offers.find(row => row.status === "pending").status = status;
+        addOffer(round.id, kwame, amount);
+        await evaluate('document.dispatchEvent(new Event("visibilitychange"))');
+      };
+      await reply(55, "countered");
+      await shows(".offer-card", "Kwame Asante’s offer");
+      await page.wait(300);
+      await page.screenshot(path.join(shots, "offer-card.png"));
+      await click(".offer-actions .button:nth-child(2)");
+      await type("#price-offer-amount", "50");
+      await click("#price-offer-submit");
+      await shows(".offer-history", "Earlier offers (2)");
+      // A counteroffer replaces the last card: the chat still follows it down, or
+      // points to it when the reader has scrolled up.
+      await call("Emulation.setDeviceMetricsOverride", { width: 390, height: 520, deviceScaleFactor: 1, mobile: true });
+      const list = 'document.querySelector("#chat-messages")';
+      const atBottom = `${list}.scrollHeight-${list}.scrollTop-${list}.clientHeight<4`;
+      await page.wait(200);
+      assert.ok(await evaluate(atBottom), "a shorter screen, such as an open keyboard, keeps the newest entry in view");
+      await evaluate(`${list}.scrollTop=0`);
+      await page.wait(200);
+      await reply(53, "countered");
+      await shows(".offer-amount", "53");
+      await waitFor(visible(".chat-new-messages"));
+      await evaluate(`${list}.scrollTop=${list}.scrollHeight`);
+      await page.wait(200);
+      await reply(52, "countered");
+      await shows(".offer-amount", "52");
+      await page.wait(200);
+      assert.ok(await evaluate(atBottom), "the chat follows a replaced offer");
+      await page.viewport(390);
+      await click(".offer-actions .button-primary");
+      await shows(".offer-card[data-status=agreed]", "Price agreed");
+      await shows(".price-line", "GH₵ 52 agreed");
+      assert.equal(await evaluate("document.documentElement.scrollWidth - innerWidth <= 1"), true);
+      await page.wait(300);
+      await page.screenshot(path.join(shots, "offer-agreed.png"));
+    });
+    await step("Chat offers as the provider: decline, then an itemised quote", async () => {
+      const id = randomUUID();
+      db.tables.price_negotiations.push({ id, service_id: uuid(14), provider_id: me, customer_id: kwame, conversation_id: uuid(31), listed_price: 70, state: "open", agreed_price: null, accepted_offer_id: null, agreed_scope_snapshot: "", created_at: day(1) });
+      addOffer(id, kwame, 20);
+      await evaluate('document.dispatchEvent(new Event("visibilitychange"))');
+      await click(".offer-card[data-status=pending] .offer-decline");
+      await shows(".offer-card[data-status=rejected]", "Declined");
+      await click(".chat-plus");
+      await click("[data-chat-action=quote]");
+      await type('[aria-label="Amount for item 1"]', "40");
+      await type('[aria-label="Item 2"]', "Printing");
+      await type('[aria-label="Amount for item 2"]', "12.50");
+      await shows("#quote-total", "52.5");
+      await page.wait(300);
+      await page.screenshot(path.join(shots, "quote-sheet.png"));
+      await click("#price-offer-submit");
+      await shows(".offer-card.offer-mine .offer-quote", "Printing");
+      assert.equal(calls.filter(item => item.name === "create_price_negotiation").at(-1).args.p_initial_amount, 52.5);
+      await page.wait(300);
+      await page.screenshot(path.join(shots, "quote-card.png"));
+      assert.deepEqual(await evaluate(readable), [], "every price control is named and readable");
+      await evaluate('document.documentElement.dataset.theme="dark"');
+      await page.wait(350);
+      assert.deepEqual(await evaluate(readable), [], "in the dark theme too");
+      await page.screenshot(path.join(shots, "offers-dark.png"));
+      await evaluate('document.documentElement.dataset.theme="light"');
+      await page.viewport(1280);
+      await page.screenshot(path.join(shots, "offers-desktop.png"));
     });
     await step("Report and block hides the student's services", async () => {
       await go("home");

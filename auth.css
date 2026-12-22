@@ -184,20 +184,20 @@ body { min-height: 100vh; }
 .onboarding-help { color: var(--dark); font-size: 12px; font-weight: 400; }
 .onboarding-help { margin: 0 0 10px; }
 .skill-suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
-.skill-suggestions button { min-height: 34px; padding: 6px 10px; border: 1px solid var(--border); border-radius:var(--radius-lg); color: var(--main); background: var(--surface); font: inherit; font-size: 12px; cursor: pointer; }
+.skill-suggestions button { min-height: 40px; padding: 6px 10px; border: 1px solid var(--border); border-radius:var(--radius-lg); color: var(--main); background: var(--surface); font: inherit; font-size: 12px; cursor: pointer; }
 .skill-suggestions button:hover { border-color: var(--border); background: var(--bg); }
 .skill-entry { display: flex; gap: 8px; margin-top: 10px; }
 .skill-entry input { min-width: 0; flex: 1; }
 .skill-entry button { flex: 0 0 auto; padding: 0 13px; border: 1px solid var(--border); border-radius:var(--radius-sm); color: var(--main); background: var(--surface); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .skill-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
 .skill-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px 5px 10px; border-radius:var(--radius-lg); color: var(--dark); background: var(--bg); font-size: 12px; }
-.skill-chip button { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; color: inherit; background: transparent; font-size: 16px; line-height: 1; cursor: pointer; }
+.skill-chip button { width: 32px; height: 32px; margin: -6px -8px -6px 0; padding: 0; border: 0; border-radius: 50%; color: inherit; background: transparent; font-size: 16px; line-height: 1; cursor: pointer; }
 .onboarding-error { min-height: 18px; margin: 0; color: var(--main); font-size: 12px; line-height: 1.5; }
 .onboarding-actions { display: grid; gap: 10px; }
 .onboarding-actions .auth-submit { margin-top: 0; }
 .onboarding-skip-mobile { display: none; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
-.auth-theme-toggle { position: fixed; z-index: 2; top: 18px; right: 18px; }
+.auth-theme-toggle { position: fixed; z-index: 2; top: 18px; right: 18px; min-width: 44px; min-height: 44px; }
 @media (max-width: 900px) {
   .auth-layout { grid-template-columns: minmax(280px, .8fr) minmax(390px, 1.2fr); }
   .auth-showcase { padding: 42px 32px; }
@@ -259,9 +259,13 @@ body { min-height: 100vh; }
 .showcase-copy > p:not(.showcase-kicker),
 .showcase-highlights small,
 .showcase-footer { color: var(--on-dark-muted); }
-.auth-theme-toggle { border-color: color-mix(in srgb, var(--on-dark) 35%, transparent); color: var(--on-dark); background: transparent; }
-.auth-theme-toggle [data-theme-icon] { color: var(--on-dark); }
-.auth-theme-toggle:hover { border-color: var(--on-dark); background: color-mix(in srgb, var(--on-dark) 12%, transparent); }
+/* On a phone the toggle sits on the navy panel; on wider screens on the page. */
+@media (max-width: 700px) {
+  .auth-theme-toggle { position: absolute; }
+  .auth-theme-toggle { border-color: color-mix(in srgb, var(--on-dark) 35%, transparent); color: var(--on-dark); background: transparent; }
+  .auth-theme-toggle [data-theme-icon] { color: var(--on-dark); }
+  .auth-theme-toggle:hover { border-color: var(--on-dark); background: color-mix(in srgb, var(--on-dark) 12%, transparent); }
+}
 .auth-card h2,
 .policy-card h1,
 .policy-card section h2,

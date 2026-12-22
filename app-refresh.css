@@ -220,7 +220,7 @@ button.button-primary[data-open="service-modal"] { color: var(--on-main); backgr
 .messages-layout { height: min(760px, calc(100dvh - 180px)); min-height: 520px; border-radius: 16px; }
 .mobile-nav { display: none; }
 .onboarding-extras { padding: 16px; border: 1px solid var(--border); border-radius:var(--radius-md); }
-.onboarding-extras summary { min-height: 32px; font-size: 14px; cursor: pointer; }
+.onboarding-extras summary { min-height: 44px; padding-block: 10px; font-size: 14px; cursor: pointer; }
 .onboarding-extras[open] summary { margin-bottom: 20px; }
 .onboarding-extras .onboarding-photo-field { margin-bottom: 18px; }
 

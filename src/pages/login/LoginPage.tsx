@@ -94,7 +94,9 @@ export function LoginPage({ initialMode = "signin", window: environment }: { ini
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const modeRef = useRef(mode);
   const [message, setMessage] = useState("");
-  const [consentShown, setConsentShown] = useState(false);
+  // One answer for both tabs: what is ticked is always what is on screen.
+  const [agreed, setAgreed] = useState(false);
+  const [consentProblem, setConsentProblem] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [passwordLength, setPasswordLength] = useState(0);
@@ -154,7 +156,7 @@ export function LoginPage({ initialMode = "signin", window: environment }: { ini
   function applyMode(next: AuthMode) {
     modeRef.current = next;
     setMode(next);
-    setConsentShown(false);
+    setConsentProblem("");
     setPasswordVisible(false);
     setConfirmVisible(false);
     setPasswordLength([...(password.current?.value || "")].length);
@@ -481,12 +483,10 @@ export function LoginPage({ initialMode = "signin", window: environment }: { ini
   async function signInWithGoogle() {
     const auth = client();
     if (!auth || submitting.current) return;
-    if (!consent.current!.checked) {
-      flushSync(() => {
-        setConsentShown(true);
-        setMessage("Agree to the Terms and Privacy Policy before continuing with Google.");
-      });
-      consent.current!.focus();
+    if (!agreed) {
+      setMessage("");
+      setConsentProblem("Agree to the Terms and Privacy Policy before continuing with Google.");
+      consent.current?.focus();
       return;
     }
     const page = browser();
@@ -600,6 +600,17 @@ export function LoginPage({ initialMode = "signin", window: environment }: { ini
       aria-controls="auth-form" tabIndex={mode === id ? 0 : -1} onClick={() => { if (!submitting.current) applyMode(id); }}>{label}</button>
   );
 
+  // Creating an account and continuing with Google both need it, so it is never
+  // hidden there: above Create account, or right above the Google button.
+  const consentField = (
+    <div className="auth-consent-block" id="consent-field">
+      <label className="auth-consent"><input id="auth-consent" ref={consent} type="checkbox" required={signup} checked={agreed} aria-invalid={consentProblem ? true : undefined} aria-describedby="consent-problem"
+        onChange={event => { setAgreed(event.target.checked); setConsentProblem(""); }} />
+        <span>I agree to the <a href="terms.html" target="_blank" rel="noopener">Terms</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. <small>{signup ? "Needed for a new account or to continue with Google." : "Needed to continue with Google."}</small></span></label>
+      <p className="auth-message" id="consent-problem" role="alert">{consentProblem}</p>
+    </div>
+  );
+
   return (
     <>
       <Showcase />
@@ -619,7 +630,7 @@ export function LoginPage({ initialMode = "signin", window: environment }: { ini
             <label id="email-field">Email address<input id="auth-email" ref={email} aria-describedby="auth-message" type="email" autoComplete="email" required placeholder="you@university.edu" /></label>
             <label id="password-field"><span id="password-label">{recovery ? "New password" : "Password"}</span><span className="auth-password-input"><input id="auth-password" ref={password} type={passwordVisible ? "text" : "password"} autoComplete={signin ? "current-password" : "new-password"} required minLength={signin ? 0 : 8} maxLength={72} aria-describedby="password-hint" placeholder={signin ? "Enter your password" : "At least 8 characters"} onInput={event => setPasswordLength([...event.currentTarget.value].length)} /><button className="auth-password-toggle" id="password-visibility" type="button" aria-label={`${passwordVisible ? "Hide" : "Show"} password`} aria-pressed={passwordVisible} onClick={() => setPasswordVisible(!passwordVisible)}>{passwordVisible ? "Hide" : "Show"}</button></span><small className="password-hint" id="password-hint" aria-live="polite" hidden={signin}>{signin ? "Use at least 8 characters." : passwordHint}</small></label>
             <label id="confirm-password-field" hidden={!recovery}>Confirm password<span className="auth-password-input"><input id="auth-confirm-password" ref={confirmPassword} aria-describedby="auth-message" type={confirmVisible ? "text" : "password"} autoComplete="new-password" minLength={8} placeholder="Enter your password again" required={recovery} disabled={!recovery} /><button className="auth-password-toggle" id="confirm-password-visibility" type="button" aria-label={`${confirmVisible ? "Hide" : "Show"} confirm password`} aria-pressed={confirmVisible} onClick={() => setConfirmVisible(!confirmVisible)}>{confirmVisible ? "Hide" : "Show"}</button></span></label>
-            <label className="auth-consent" id="consent-field" hidden={!signup && !consentShown}><input id="auth-consent" ref={consent} type="checkbox" required={signup} /><span>I agree to the <a href="terms.html" target="_blank" rel="noopener">Terms</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. <small>Needed for a new account or to continue with Google.</small></span></label>
+            {signup && consentField}
             <a className="auth-text-button" id="forgot-password-link" href="forgot-password.html" hidden={!signin}>Forgot password?</a>
             <p className="auth-message" id="auth-message" role="status" aria-live="polite">{message}</p>
             <SubmitButton id="auth-submit" labelId="auth-submit-label" label={submitBusy ? text.busy : text.submit} busy={submitBusy} disabled={submitBusy || submitLocked} />
@@ -643,7 +654,9 @@ export function LoginPage({ initialMode = "signin", window: environment }: { ini
             <button className="auth-text-button auth-otp-back" id="otp-back" type="button" onClick={leaveOtp}>Back to sign in</button>
           </section>
 
-          <div className="auth-social-section" id="auth-social-section" hidden={inOtp || recovery}><p className="auth-divider"><span>or continue with</span></p><div className="auth-social-buttons">
+          <div className="auth-social-section" id="auth-social-section" hidden={inOtp || recovery}><p className="auth-divider"><span>or continue with</span></p>
+            {signin && consentField}
+            <div className="auth-social-buttons">
             <button className="auth-google" id="google-signin" type="button" hidden={recovery} disabled={googleBusy || googleLocked} aria-busy={googleBusy || undefined} onClick={signInWithGoogle}><GoogleIcon /><span>Continue with Google</span></button>
           </div></div>
           <p className="auth-note" id="auth-note" hidden={inOtp || !text.note}>{text.note}</p>

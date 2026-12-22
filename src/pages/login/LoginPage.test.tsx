@@ -229,7 +229,7 @@ test("account modes switch visible fields, validation and the active accessible 
   expect(signup.$("#auth-university").required).toBe(true);
   expect(signup.$("#auth-confirm-password").required).toBe(false);
   expect(signup.$("#auth-confirm-password").disabled).toBe(true);
-  expect(signup.$("#consent-field").hidden).toBe(false);
+  expect(signup.$("#auth-form #auth-consent").required).toBe(true);
   expect(signup.$("#auth-password").autocomplete).toBe("new-password");
   expect(signup.$("#signup-tab").tabIndex).toBe(0);
   expect(signup.$("#auth-form").getAttribute("aria-labelledby")).toBe("signup-tab");
@@ -238,7 +238,8 @@ test("account modes switch visible fields, validation and the active accessible 
 
   fireEvent.click(signup.$("#signin-tab"));
   expect(signup.$("#name-field").hidden).toBe(true);
-  expect(signup.$("#consent-field").hidden).toBe(true);
+  expect(signup.$("#auth-form #consent-field")).toBeNull();
+  expect(signup.$("#auth-social-section #auth-consent").required).toBe(false);
   expect(signup.$("#auth-confirm-password").disabled).toBe(true);
   expect(signup.$("#auth-password").minLength).toBe(0);
   expect(signup.$("#forgot-password-link").hidden).toBe(false);
@@ -248,7 +249,7 @@ test("account modes switch visible fields, validation and the active accessible 
   const recovery = setup({ mode: "recovery" });
   expect(recovery.$("#auth-tabs").hidden).toBe(true);
   expect(recovery.$("#auth-social-section").hidden).toBe(true);
-  expect(recovery.$("#consent-field").hidden).toBe(true);
+  expect(recovery.$("#consent-field")).toBeNull();
   expect(recovery.$("#auth-confirm-password").required).toBe(true);
   expect(recovery.$("#auth-confirm-password").disabled).toBe(false);
   expect(recovery.$("#auth-form").getAttribute("aria-labelledby")).toBe("auth-title");
@@ -325,14 +326,27 @@ test("Google sign-in needs consent, then sends the user to Google with the verif
   const calls: unknown[] = [];
   const page = setup({ client: { signInWithOAuth: async options => { calls.push(options); return { error: null }; } } });
   await settle();
+  expect(page.$("#auth-social-section #consent-field")).not.toBeNull();
   fireEvent.click(page.$("#google-signin"));
-  expect(page.$("#consent-field").hidden).toBe(false);
-  expect(page.$("#auth-message").textContent).toBe("Agree to the Terms and Privacy Policy before continuing with Google.");
+  expect(document.activeElement?.id).toBe("auth-consent");
+  expect(page.$("#consent-problem").textContent).toBe("Agree to the Terms and Privacy Policy before continuing with Google.");
   expect(calls).toEqual([]);
-  page.$("#auth-consent").checked = true;
+  fireEvent.click(page.$("#auth-consent"));
+  expect(page.$("#consent-problem").textContent).toBe("");
   await act(async () => { fireEvent.click(page.$("#google-signin")); await Promise.resolve(); });
   const redirect = new URL((calls[0] as { options: { redirectTo: string } }).options.redirectTo);
   expect(redirect.pathname).toBe("/login.html");
   expect(redirect.searchParams.get("skillflex-google-otp")).toBe("1");
   expect(sessionStorage.getItem("skillflex-google-otp-pending")).toBe("1");
+});
+
+test("the policy checkbox stays on screen, with its answer, when switching tabs", () => {
+  const page = setup({});
+  fireEvent.click(page.$("#auth-consent"));
+  for (const tab of ["#signup-tab", "#signin-tab", "#signup-tab"]) {
+    fireEvent.click(page.$(tab));
+    expect(document.querySelectorAll("#auth-consent")).toHaveLength(1);
+    expect(page.$("#auth-consent").checked).toBe(true);
+    expect(page.$("#auth-consent").closest("[hidden]")).toBeNull();
+  }
 });

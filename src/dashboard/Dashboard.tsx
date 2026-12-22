@@ -235,6 +235,46 @@ function useMobileNavVisibility(sidebarOpen: boolean) {
   return hidden;
 }
 
+// iPhones lay their keyboard over the page instead of shrinking it. This tells
+// the styles how much is really visible, so an open chat and the bottom sheets
+// end above the keyboard. Ported from syncChatVisualViewport in user.js.
+const TEXT_ENTRY = 'textarea, input:not([type="button"], [type="submit"], [type="checkbox"], [type="radio"], [type="file"])';
+function useVisibleArea() {
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const root = document.documentElement;
+    let frame = 0;
+    const sync = () => {
+      const phone = window.innerWidth <= 768;
+      const covered = phone ? Math.max(0, window.innerHeight - viewport.offsetTop - viewport.height) : 0;
+      root.style.setProperty("--chat-visual-height", `${Math.round(viewport.height)}px`);
+      root.style.setProperty("--chat-visual-top", `${Math.round(viewport.offsetTop)}px`);
+      root.style.setProperty("--mobile-nav-viewport-bottom", `${Math.round(covered)}px`);
+      document.body.classList.toggle("mobile-keyboard-open", phone && Boolean(document.activeElement?.matches(TEXT_ENTRY))
+        && (window.innerHeight - viewport.height > 120 || window.screen.height - viewport.height > 220));
+    };
+    // The next field is focused only after focusout.
+    const afterBlur = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(sync); };
+    sync();
+    window.addEventListener("resize", sync);
+    viewport.addEventListener("resize", sync);
+    viewport.addEventListener("scroll", sync);
+    document.addEventListener("focusin", sync);
+    document.addEventListener("focusout", afterBlur);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", sync);
+      viewport.removeEventListener("resize", sync);
+      viewport.removeEventListener("scroll", sync);
+      document.removeEventListener("focusin", sync);
+      document.removeEventListener("focusout", afterBlur);
+      for (const name of ["--chat-visual-height", "--chat-visual-top", "--mobile-nav-viewport-bottom"]) root.style.removeProperty(name);
+      document.body.classList.remove("mobile-keyboard-open");
+    };
+  }, []);
+}
+
 // Places the marker under the open section's link; CSS slides it there. A badge
 // or font that changes a link's width moves it too.
 function useNavMarker(nav: React.RefObject<HTMLElement | null>, page: Page) {
@@ -334,6 +374,7 @@ function Shell({ profile: loadedProfile, env, sections, wrapper: Wrapper = Passt
     closeSidebar(Boolean(sidebar.current?.classList.contains("open") && sidebar.current.contains(document.activeElement)));
   });
   const mobileNavHidden = useMobileNavVisibility(sidebarOpen);
+  useVisibleArea();
   const sideNav = useRef<HTMLElement>(null);
   useNavMarker(sideNav, page);
   const context = useMemo<DashboardContextValue>(() => ({ profile, env, page, navigate, setCount, updateProfile, setVerification, setBell }), [profile, env, page, navigate, setCount, updateProfile]);

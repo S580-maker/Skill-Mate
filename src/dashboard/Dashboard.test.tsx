@@ -129,3 +129,31 @@ test("the account menu closes on outside clicks and Escape; sign out calls the s
   await act(async () => { fireEvent.click(page.$("#signout-button")); });
   expect(page.signOuts()).toBe(1);
 });
+
+test("an open phone keyboard shortens the page, and closing it restores it", async () => {
+  const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 });
+  const original = { innerWidth: window.innerWidth, innerHeight: window.innerHeight };
+  Object.defineProperty(window, "visualViewport", { value: viewport, configurable: true });
+  Object.assign(window, { innerWidth: 390, innerHeight: 800 });
+  const field = document.body.appendChild(document.createElement("textarea"));
+  try {
+    setup();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+    const value = (name: string) => document.documentElement.style.getPropertyValue(name);
+    expect(value("--mobile-nav-viewport-bottom")).toBe("0px");
+    field.focus();
+    viewport.height = 460;
+    viewport.dispatchEvent(new Event("resize"));
+    expect([value("--chat-visual-height"), value("--mobile-nav-viewport-bottom")]).toEqual(["460px", "340px"]);
+    expect(document.body.classList.contains("mobile-keyboard-open")).toBe(true);
+    viewport.height = 800;
+    viewport.dispatchEvent(new Event("resize"));
+    expect(document.body.classList.contains("mobile-keyboard-open")).toBe(false);
+    cleanup();
+    expect(value("--chat-visual-height")).toBe("");
+  } finally {
+    field.remove();
+    Object.assign(window, original);
+    Object.defineProperty(window, "visualViewport", { value: undefined, configurable: true });
+  }
+});

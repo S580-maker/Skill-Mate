@@ -8,7 +8,7 @@ export function FeedbackLine({ id, value, className = "settings-feedback" }: { i
   return <p className={className} id={id} role="status" aria-live="polite" data-state={value?.state} hidden={!value}>{value?.message}</p>;
 }
 
-export function Modal({ id, open, onClose, onSubmit, labelledBy, children }: { id: string; labelledBy?: string; open: boolean; onClose(): void; onSubmit?: FormEventHandler<HTMLFormElement>; children: ReactNode }) {
+export function Modal({ id, open, onClose, onSubmit, labelledBy, className, children }: { id: string; className?: string; labelledBy?: string; open: boolean; onClose(): void; onSubmit?: FormEventHandler<HTMLFormElement>; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
@@ -18,7 +18,7 @@ export function Modal({ id, open, onClose, onSubmit, labelledBy, children }: { i
   }, [open]);
   const content = <><button className="modal-close" type="button" aria-label="Close" onClick={onClose}>×</button>{open && children}</>;
   return (
-    <dialog ref={dialog} className="app-modal" id={id} aria-labelledby={labelledBy} onClose={event => { if (event.target === dialog.current) onClose(); }}
+    <dialog ref={dialog} className={className ? `app-modal ${className}` : "app-modal"} id={id} aria-labelledby={labelledBy} onClose={event => { if (event.target === dialog.current) onClose(); }}
       onClick={event => { if (event.target === dialog.current) onClose(); }}>
       {onSubmit
         ? <form className="modal-frame" onSubmit={event => { event.preventDefault(); onSubmit(event); }}>{content}</form>

@@ -175,3 +175,14 @@ test("Message on a provider card opens or creates the chat", async () => {
   expect(window.location.hash).toBe("#messages");
   expect(page.$(".chat-contact strong").textContent).toBe("Esi Owusu");
 });
+
+test("a message in a chat that is not open appears without a reload", async () => {
+  const page = setup({ messages: [] });
+  await settle();
+  expect(document.querySelector(".unread-badge")).toBeNull();
+  page.rows.messages = [{ id: "m9", conversation_id: "c1", sender_id: "p1", body: "Are you free?", created_at: new Date().toISOString(), read_at: null, delivered_at: null, reply_to: null }];
+  await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+  await settle();
+  expect(page.$(".unread-badge").textContent).toBe("1");
+  expect(page.$("#conversation-list").textContent).toContain("Are you free?");
+});

@@ -49,9 +49,12 @@
 .auth-access .auth-password-toggle { position: absolute; right: 4px; min-width: 56px; min-height: 44px; padding: 0 12px; color: var(--main); font-size: 14px; }
 .auth-access .password-hint, .auth-access .auth-field-note { color: var(--muted); font-size: 13px; line-height: 1.5; font-weight: 400; }
 .auth-access #forgot-password-link { display: inline-flex; min-height: 44px; align-items: center; justify-self: end; margin: -12px 0 -8px; font-size: 14px; }
-.auth-access #auth-form .auth-consent { align-items: flex-start; margin: 0; color: var(--dark); font-size: 14px; font-weight: 400; line-height: 1.5; }
-.auth-access #auth-form .auth-consent input { width: 20px; height: 20px; min-height: 20px; flex-basis: 20px; margin-top: 1px; }
+.auth-access .auth-consent { align-items: flex-start; margin: 0; color: var(--dark); font-size: 14px !important; line-height: 1.5; cursor: pointer; }
+.auth-access :is(#auth-form, .auth-consent-block) .auth-consent input { width: 20px; height: 20px; min-height: 20px; flex: 0 0 20px; margin: 1px 0 0; accent-color: var(--main); }
+.auth-access .auth-consent input[aria-invalid="true"] { outline: 2px solid var(--danger); outline-offset: 2px; }
 .auth-access .auth-consent small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; }
+.auth-consent-block { display: grid; gap: 10px; }
+.auth-social-section .auth-consent-block { margin-bottom: 16px; }
 .auth-access .auth-message:empty { display: none; }
 .auth-access .auth-message:not(:empty) { padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--border)); border-radius: var(--radius-sm); background: var(--danger-soft); font-size: 14px; }
 .auth-access .auth-message.success { border-color: var(--border); color: var(--main); background: var(--main-soft); }
@@ -103,7 +106,7 @@
 
 @media (min-width: 761px) {
   .auth-access[data-auth-mode=signup] #auth-form { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 18px 14px; }
-  .auth-access[data-auth-mode=signup] #auth-form > :is(#email-field, #password-field, .auth-consent, .auth-message, .auth-submit) { grid-column: 1 / -1; }
+  .auth-access[data-auth-mode=signup] #auth-form > :is(#email-field, #password-field, .auth-consent-block, .auth-message, .auth-submit) { grid-column: 1 / -1; }
 }
 @media (max-width: 760px) {
   .auth-access .auth-layout { display: block; padding: 0; }
