@@ -103,6 +103,14 @@ async function main() {
     await waitFor(visible(selector));
     await evaluate(`document.querySelector(${text(selector)}).scrollIntoView({block:"center",behavior:"instant"})`);
     await page.wait(60);
+    // Search scrolls smoothly to its results: click only once the target stands still.
+    let last = null;
+    for (let still = 0, tries = 0; still < 3 && tries < 60; tries++) {
+      const now = await evaluate(`(()=>{const r=document.querySelector(${text(selector)}).getBoundingClientRect();return Math.round(r.x)+","+Math.round(r.y)})()`);
+      still = now === last ? still + 1 : 0;
+      last = now;
+      await page.wait(30);
+    }
     const at = await evaluate(`(()=>{const e=document.querySelector(${text(selector)}),r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,h=document.elementFromPoint(x,y);return {x,y,hit:!!h&&(e===h||e.contains(h)||h.contains(e)),by:h?.outerHTML.slice(0,120)}})()`);
     assert.ok(at.hit, `${selector} is covered by ${at.by}`);
     return at;
