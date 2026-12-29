@@ -69,6 +69,7 @@ type NegotiationValue = {
   // Sends the offer form; resolves the problem to show, or "" when saved.
   submitOffer(form: OfferForm, amount: number, message: string): Promise<string>;
   decide(negotiationId: string, offerId: string, action: "accept" | "reject"): void;
+  withdraw(negotiationId: string, offerId: string): void;
   // Opens the chat with a service's provider and starts its price discussion;
   // a quote request sends its message into the chat too.
   discuss(providerId: string, serviceId: string, quoteRequest?: string): Promise<void>;
@@ -258,6 +259,33 @@ export function NegotiationProvider({ children }: { children: ReactNode }) {
     }).finally(() => { refreshed.current.delete(offerId); busy.current = false; setDeciding(""); });
   }, [decideRpc, messages, refreshAfterSave, refreshBookings, run, showToast]);
 
+  const withdraw = useCallback((negotiationId: string, offerId: string) => {
+    if (busy.current) return;
+    busy.current = true;
+    setDeciding(offerId);
+    const before = negotiationsRef.current.find(item => item.id === negotiationId);
+    void run(async () => {
+      if (!client) throw new Error("Not connected.");
+      const { error } = await client.rpc("withdraw_price_offer", { p_offer_id: offerId });
+      if (error) throw Object.assign(new Error(error.message || "Could not withdraw this offer."), {
+        userMessage: /withdraw_price_offer|schema cache|does not exist/i.test(error.message || "")
+          ? "Withdraw is not switched on yet. The database update still needs to be applied."
+          : (error.message || "Could not withdraw this offer.").slice(0, 240) });
+      const ok = await refreshAfterSave(negotiationId);
+      if (before) messages.announcePrice(before.conversationId);
+      showToast(ok ? "Offer withdrawn." : "Offer withdrawn. Reload the page to see the latest price.", ok ? "success" : "error");
+    }, "Could not withdraw this offer.", {
+      loadingMessage: "Withdrawing your offer…",
+      optimistic: () => {
+        version.current += 1;
+        setNegotiations(list => list.map(item => item.id !== negotiationId ? item
+          : { ...item, offers: item.offers.map(entry => entry.id === offerId ? { ...entry, status: "withdrawn" } : entry) }));
+      },
+      rollback: () => { if (before) setNegotiations(list => list.map(item => item.id === negotiationId
+        && item.offers.find(entry => entry.id === offerId)?.status === "withdrawn" ? before : item)); },
+    }).finally(() => { busy.current = false; setDeciding(""); });
+  }, [client, messages, refreshAfterSave, run, showToast]);
+
   const discuss = useCallback(async (providerId: string, serviceId: string, quoteRequest = "") => {
     if (!ensureReady("Price discussion") || !client) return;
     const data = marketLoad.state === "ready" ? marketLoad.data : null;
@@ -304,7 +332,7 @@ export function NegotiationProvider({ children }: { children: ReactNode }) {
     openOfferForm({ providerId, serviceId, action: "offer", conversationId: current?.state === "open" ? current.conversationId : undefined });
   }, [bookings, discuss, openOfferForm, profile.id]);
 
-  const value = useMemo<NegotiationValue>(() => ({ available, negotiations, deciding, offerForm, openOfferForm, closeOfferForm, negotiate, submitOffer, decide, discuss }),
-    [available, negotiations, deciding, offerForm, openOfferForm, closeOfferForm, negotiate, submitOffer, decide, discuss]);
+  const value = useMemo<NegotiationValue>(() => ({ available, negotiations, deciding, offerForm, openOfferForm, closeOfferForm, negotiate, submitOffer, decide, withdraw, discuss }),
+    [available, negotiations, deciding, offerForm, openOfferForm, closeOfferForm, negotiate, submitOffer, decide, withdraw, discuss]);
   return <NegotiationContext.Provider value={value}>{children}</NegotiationContext.Provider>;
 }
