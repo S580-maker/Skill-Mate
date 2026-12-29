@@ -69,6 +69,11 @@ function fakeClient({ mode = "negotiation", negotiations = [] as Record<string, 
         else { target.status = "countered"; rows.price_offers.push({ ...offer("o-counter", "me", Number(args.p_counter_amount)), created_at: "2026-12-18T09:10:00Z" }); }
         return { data: null, error: null };
       }
+      if (name === "withdraw_price_offer") {
+        const target = rows.price_offers.find(item => item.id === args.p_offer_id)!;
+        target.status = "withdrawn";
+        return { data: null, error: null };
+      }
       return { data: null, error: { code: "PGRST202", message: "not used" } };
     },
     storage: { from: () => ({ getPublicUrl: () => ({ data: { publicUrl: "" } }) }) },
@@ -116,7 +121,9 @@ test("+ then Make an offer sends one offer, however often Send is tapped", async
   expect(text(".offer-card .offer-amount")).toBe("GH₵ 80");
   expect(text(".offer-status")).toBe("Pending");
   expect(text(".offer-actions")).toBeUndefined();
-  expect(text(".price-line-status")).toBe("Waiting for a reply");
+  expect(text(".price-line-status")).toBe("Waiting for Kofi Boateng");
+  expect(text(".offer-context")).toBe("Logo design · GH₵ 100 listed · GH₵ 20 below listed price");
+  expect(text(".offer-waiting")).toContain("We’ll notify you when they reply");
   // One offer waits at a time, so there is nothing left behind the +.
   expect(document.querySelector(".chat-plus")).toBeNull();
 });
@@ -127,12 +134,21 @@ test("the price line's Negotiate opens the same sheet; bad prices stay in it", a
   page.openChat();
   fireEvent.click(page.button("Negotiate"));
   await settle();
-  for (const value of ["", "0", "80.555", "abc", "-5"]) {
+  expect(page.$<HTMLInputElement>("#price-offer-amount").placeholder).toBe("e.g. 80");
+  for (const [value, message] of [["", "Enter an amount above GH₵0"], ["0", "Enter an amount above GH₵0"], ["150", "That’s above the listed price of GH₵ 100"]] as const) {
     fireEvent.change(page.$("#price-offer-amount"), { target: { value } });
+    fireEvent.blur(page.$("#price-offer-amount"));
+    await settle();
+    expect(text("#price-offer-hint")).toBe(message);
+    expect(page.$<HTMLButtonElement>("#price-offer-submit").disabled).toBe(true);
     fireEvent.submit(page.$("#price-offer-form"));
     await settle();
-    expect(text("#price-offer-feedback")).toBe("Enter a price with no more than two decimals.");
   }
+  fireEvent.change(page.$("#price-offer-amount"), { target: { value: "80" } });
+  expect(text("#price-offer-hint")).toBe("GH₵ 20 below listed price (20% less)");
+  expect(page.$<HTMLButtonElement>("#price-offer-submit").disabled).toBe(false);
+  fireEvent.click([...document.querySelectorAll(".offer-chip")].at(-1)!);
+  expect(page.$<HTMLInputElement>("#price-offer-amount").value).toBe("70");
   expect(page.calls.some(call => call.startsWith("rpc:create_price_negotiation"))).toBe(false);
 });
 
@@ -141,7 +157,7 @@ test("accepting agrees one price, ends the negotiation and leads to booking", as
   await settle();
   page.openChat();
   expect(text(".offer-who")).toBe("Kofi Boateng’s offer");
-  expect(text(".offer-context")).toBe("Logo design · GH₵ 100 listed");
+  expect(text(".offer-context")).toBe("Logo design · GH₵ 100 listed · GH₵ 10 below listed price");
   fireEvent.click(page.button("Accept"));
   fireEvent.click(page.button("Decline") ?? document.body);
   await settle();
@@ -246,4 +262,21 @@ test("a quote only counts as items when they add up to the offer", () => {
   expect(parseQuote("Quote please", 60)).toBeNull();
   expect(quoteMessage(Array.from({ length: MAX_QUOTE_ITEMS }, () => ({ label: "x".repeat(MAX_ITEM_LABEL), amount: 9999999.99 }))).length).toBeLessThanOrEqual(500);
   expect([parseAmount("12.5"), parseAmount("12.555"), parseAmount("1e5"), parseAmount(" 7 ")]).toEqual([12.5, null, null, 7]);
+});
+
+test("withdrawing your own pending offer asks first, then frees the chat", async () => {
+  const page = setup({ negotiations: [negotiation()], offers: [offer("o1", "me", 80)] });
+  await settle();
+  page.openChat();
+  expect(text(".offer-waiting")).toContain("Waiting for Kofi Boateng");
+  fireEvent.click(page.button("Withdraw offer"));
+  expect(document.body.textContent).toContain("Withdraw your GH₵ 80 offer?");
+  fireEvent.click(page.button("Keep offer"));
+  expect(text(".offer-status")).toBe("Pending");
+  fireEvent.click(page.button("Withdraw offer"));
+  fireEvent.click(page.button("Yes, withdraw"));
+  await settle();
+  expect(page.calls).toContain("rpc:withdraw_price_offer:");
+  expect(text(".offer-status")).toBe("Withdrawn");
+  expect(page.button("Negotiate")).toBeTruthy();
 });
