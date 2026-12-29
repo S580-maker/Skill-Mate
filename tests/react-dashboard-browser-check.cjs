@@ -410,7 +410,10 @@ async function main() {
       await page.wait(350);
       await page.screenshot(path.join(shots, "offer-actions.png"));
       await click("[data-chat-action=offer]");
-      await choose("#price-offer-service", uuid(11));
+      // Only the other student's negotiable service is offered on, so there
+      // is no service picker and never one of my own services.
+      await shows(".offer-form-service", "Calculus tutoring");
+      assert.equal(await evaluate('document.querySelector("#price-offer-service")'), null);
       await type("#price-offer-amount", "45");
       await page.wait(300);
       await page.screenshot(path.join(shots, "offer-sheet.png"));
