@@ -163,7 +163,7 @@ export function ProviderProfile() {
               {services.map(service => (
                 <div className="detail-service" key={service.id}><span><strong>{service.title}</strong><small>{service.category} · {priceLabel(service)}</small><small>{detailLabel(service)}</small>
                   {service.providerId !== profile.id && <><small>{negotiationLabel(service)}</small>
-                    {service.negotiationMode !== "fixed" && <span className="detail-negotiation-actions"><button className="button button-small button-outline" type="button" onClick={() => { closeForAction(); negotiate(service.providerId, service.id); }}>Make an offer</button><button className="button button-small button-outline" type="button" onClick={() => { closeForAction(); void discuss(service.providerId, service.id); }}>Discuss price</button></span>}</>}
+                    {service.negotiationMode !== "fixed" && <span className="detail-negotiation-actions"><button className="button button-small button-outline" type="button" onClick={() => { closeForAction(); negotiate(service.providerId, service.id); }}>Make an offer</button><button className="button button-small button-outline" type="button" onClick={() => { closeForAction(); void discuss(service.providerId, service.id); }}>Discuss price</button><small className="detail-negotiation-hint">Make an offer — propose your price · Discuss price — chat first, no offer yet</small></span>}</>}
                 </span>{service.groups && <span className="detail-group-tag">Group bookings welcome</span>}</div>
               ))}
             </section>
