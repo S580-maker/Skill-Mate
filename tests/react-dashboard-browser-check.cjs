@@ -410,14 +410,17 @@ async function main() {
       await page.wait(350);
       await page.screenshot(path.join(shots, "offer-actions.png"));
       await click("[data-chat-action=offer]");
-      await choose("#price-offer-service", uuid(11));
+      // Only the other student's negotiable service is offered on, so there
+      // is no service picker and never one of my own services.
+      await shows(".offer-form-service", "Calculus tutoring");
+      assert.equal(await evaluate('document.querySelector("#price-offer-service")'), null);
       await type("#price-offer-amount", "45");
       await page.wait(300);
       await page.screenshot(path.join(shots, "offer-sheet.png"));
       await click("#price-offer-submit");
       await shows(".offer-card", "Your offer");
       console.log(`  An offer takes ${((Date.now() - began) / 1000).toFixed(1)} s of taps`);
-      await shows(".price-line", "Waiting for a reply");
+      await shows(".price-line", "Waiting for Kwame Asante");
       const [round] = db.tables.price_negotiations;
       const reply = async (amount, status) => {
         db.tables.price_offers.find(row => row.status === "pending").status = status;

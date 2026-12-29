@@ -19,7 +19,15 @@ import { MAX_ITEM_LABEL, MAX_QUOTE_ITEMS, parseAmount, parseQuote, quoteMessage,
 import { useNegotiation, type Negotiation, type Offer, type OfferForm } from "./state";
 
 const FINISHED = ["Cancelled", "Declined", "Completed"];
-const STATUS: Record<string, string> = { pending: "Pending", accepted: "Accepted", countered: "Countered", rejected: "Declined" };
+const STATUS: Record<string, string> = { pending: "Pending", accepted: "Accepted", countered: "Countered", rejected: "Declined", withdrawn: "Withdrawn" };
+
+// Plain difference from the listed price, inDrive-style: no mental maths.
+export function differenceText(amount: number, listed: number, yours = false): string {
+  const diff = Math.round((listed - amount) * 100) / 100;
+  if (diff > 0) return `${currency(diff)} below ${yours ? "your " : ""}listed price`;
+  if (diff < 0) return `${currency(-diff)} above ${yours ? "your " : ""}listed price`;
+  return "Same as listed price";
+}
 
 type Deal = {
   service: MarketService; own: boolean;
@@ -81,7 +89,7 @@ function PriceLine({ chat, deal }: { chat: Chat; deal: Deal }) {
     id: negotiation.id, providerId: negotiation.providerId, serviceId: negotiation.serviceId, customerId: negotiation.customerId,
     agreedPrice: negotiation.agreedPrice ?? 0, agreedScope: negotiation.agreedScope, listedPrice: negotiation.listedPrice,
   } : null);
-  const status = pending ? pending.proposerId === profile.id ? "Waiting for a reply" : "Offer to answer" : booking ? `Booking ${booking.status.toLowerCase()}` : "";
+  const status = pending ? pending.proposerId === profile.id ? `Waiting for ${chat.name}` : "Offer to answer" : booking ? `Booking ${booking.status.toLowerCase()}` : "";
   return (
     <section className="price-line" aria-label="Service price">
       <span className="price-line-copy">
@@ -106,7 +114,8 @@ function QuoteItems({ items }: { items: NonNullable<ReturnType<typeof parseQuote
 // One card per price round: the latest offer, with earlier ones folded away.
 function OfferCard({ negotiation, service, chat }: { negotiation: Negotiation; service?: MarketService; chat: Chat }) {
   const { profile } = useDashboard();
-  const { decide, deciding, openOfferForm } = useNegotiation();
+  const { decide, deciding, openOfferForm, withdraw } = useNegotiation();
+  const [confirmingWithdraw, setConfirmingWithdraw] = useState(false);
   const offers = negotiation.offers;
   const offer = (negotiation.state === "agreed" && offers.find(item => item.id === negotiation.acceptedOfferId)) || offers.at(-1)!;
   const earlier = offers.filter(item => item.id !== offer.id);
@@ -117,7 +126,7 @@ function OfferCard({ negotiation, service, chat }: { negotiation: Negotiation; s
   const tooLow = canAnswer && offer.amount < minimum;
   const items = parseQuote(offer.message, offer.amount);
   const busy = deciding === offer.id;
-  const context = `${service?.title || "Service"} · ${currency(negotiation.listedPrice)} listed`;
+  const context = `${service?.title || "Service"} · ${currency(negotiation.listedPrice)} listed · ${differenceText(agreed ? negotiation.agreedPrice ?? offer.amount : offer.amount, negotiation.listedPrice, negotiation.providerId === profile.id && !mine)}`;
   const history = earlier.length > 0 && (
     <details className="offer-history"><summary>Earlier offers ({earlier.length})</summary>
       <ul>{earlier.map(item => <li key={item.id}><span>{item.proposerId === profile.id ? "You" : chat.name}</span><strong>{currency(item.amount)}</strong><span>{STATUS[item.status] || item.status}</span></li>)}</ul></details>);
@@ -126,6 +135,7 @@ function OfferCard({ negotiation, service, chat }: { negotiation: Negotiation; s
       <div className="offer-top"><span className="offer-who">✓ Price agreed</span></div>
       <strong className="offer-amount">{currency(negotiation.agreedPrice ?? offer.amount)}</strong>
       <small className="offer-context">{context}</small>
+      {negotiation.customerId === profile.id && negotiation.listedPrice > (negotiation.agreedPrice ?? offer.amount) && <small className="offer-saved">You saved {currency(negotiation.listedPrice - (negotiation.agreedPrice ?? offer.amount))}</small>}
       {items && <QuoteItems items={items} />}
       {history}
     </article>
@@ -142,6 +152,12 @@ function OfferCard({ negotiation, service, chat }: { negotiation: Negotiation; s
         <button type="button" className="button button-small button-outline offer-decline" disabled={busy} onClick={() => decide(negotiation.id, offer.id, "reject")}>Decline</button>
       </div>}
       {tooLow && <small className="offer-minimum">Below your minimum of {currency(minimum)}. Counter or decline.</small>}
+      {mine && offer.status === "pending" && !agreed && (confirmingWithdraw
+        ? <div className="offer-withdraw-confirm"><p>Withdraw your {currency(offer.amount)} offer?</p><div className="offer-actions offer-actions-two">
+            <button type="button" className="button button-small button-primary" disabled={busy} onClick={() => withdraw(negotiation.id, offer.id)}>Yes, withdraw</button>
+            <button type="button" className="button button-small button-outline" disabled={busy} onClick={() => setConfirmingWithdraw(false)}>Keep offer</button></div></div>
+        : <><small className="offer-waiting">Waiting for {chat.name}. We’ll notify you when they reply.</small>
+            <button type="button" className="button button-small button-outline offer-withdraw" disabled={busy} onClick={() => setConfirmingWithdraw(true)}>Withdraw offer</button></>)}
       {history}
     </article>
   );
@@ -166,7 +182,12 @@ export function useChatPriceExtras(): ChatExtras {
       const current = currentDeal(deals, negotiations);
       const first = (list: Deal[]) => [...list].sort((left, right) => Number(right === current) - Number(left === current));
       const actions: ChatAction[] = [];
-      const open = first(deals.filter(deal => deal.canOffer));
+      const pendingDeal = deals.find(deal => deal.pending);
+      if (pendingDeal) {
+        actions.push({ key: "offer-pending", label: `Offer pending — waiting for ${pendingDeal.pending!.proposerId === profile.id ? chat.name : "you"}`, hint: pendingDeal.service.title, disabled: true, onSelect: () => {} });
+      }
+      // Offers are only ever on the other person's services, never your own.
+      const open = pendingDeal ? [] : first(deals.filter(deal => deal.canOffer && !deal.own));
       if (open.length) {
         const forms = open.map(deal => offerFor(deal, chat));
         actions.push({ key: "offer", label: "Make an offer", hint: "Propose a price", onSelect: () => openOfferForm({ ...forms[0], options: forms.length > 1 ? forms : undefined }) });
@@ -206,6 +227,7 @@ function OfferSheet({ form: opened }: { form: OfferForm }) {
   const [note, setNote] = useState("");
   const [lines, setLines] = useState<Line[]>([{ id: 1, label: "Labour", amount: "" }, { id: 2, label: "", amount: "" }]);
   const [problem, setProblem] = useState("");
+  const [touched, setTouched] = useState(false);
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   // After the dialog has opened, which focuses its close button.
@@ -217,6 +239,19 @@ function OfferSheet({ form: opened }: { form: OfferForm }) {
   const answered = form.offerId ? negotiations.find(item => item.id === form.negotiationId)?.offers.find(item => item.id === form.offerId) : undefined;
   // A provider's price on a range service must say what it includes.
   const scope = provider && service?.priceType === "range" && !form.quote;
+  const listed = service ? Number(service.price) : 0;
+  const parsed = parseAmount(amount);
+  // Customers never offer above the listed price; a provider countering on a
+  // range service may, so the cap only applies to the customer side.
+  const amountProblem = form.quote ? "" : parsed === null || parsed <= 0 ? "Enter an amount above GH₵0"
+    : !provider && listed > 0 && parsed > listed ? `That’s above the listed price of ${currency(listed)}` : "";
+  const difference = !form.quote && parsed !== null && parsed > 0 && listed > 0
+    ? parsed === listed ? "Same as listed price — you can book right away"
+      : parsed < listed ? `${differenceText(parsed, listed)} (${Math.round((listed - parsed) / listed * 100)}% less)`
+        : differenceText(parsed, listed) : "";
+  const suggestions = !provider && !form.quote && listed > 0
+    ? [10, 20, 30].map(percent => ({ percent, value: Math.max(1, Math.round(listed * (100 - percent) / 100)) })).filter((item, index, list) => item.value < listed && list.findIndex(other => other.value === item.value) === index)
+    : [];
   const filled = lines.filter(line => line.label.trim() || line.amount.trim());
   const total = quoteTotal(filled.map(line => ({ label: line.label, amount: parseAmount(line.amount) ?? 0 })));
 
@@ -230,6 +265,7 @@ function OfferSheet({ form: opened }: { form: OfferForm }) {
       value = quoteTotal(items);
       message = quoteMessage(items);
     } else value = parseAmount(amount);
+    if (!form.quote && amountProblem) { setTouched(true); setProblem(amountProblem); return; }
     if (value === null || value > 99999999.99) { setProblem("Enter a price with no more than two decimals."); return; }
     if (scope && !message) { setProblem("Say what this price includes."); return; }
     const minimum = provider && service?.minimumPrice != null ? Number(service.minimumPrice) : 0;
@@ -262,12 +298,20 @@ function OfferSheet({ form: opened }: { form: OfferForm }) {
         <p className="quote-total">Total <strong id="quote-total">{currency(total)}</strong></p>
       </> : <>
         <label className="offer-form-amount">{form.action === "counter" ? "Your price" : "Your offer"}<span><span aria-hidden="true">GH₵</span>
-          <input ref={field} id="price-offer-amount" inputMode="decimal" autoComplete="off" placeholder="0" value={amount} onChange={event => { setAmount(event.target.value); setProblem(""); }} /></span></label>
+          <input ref={field} id="price-offer-amount" inputMode="decimal" autoComplete="off" placeholder={listed ? `e.g. ${Math.max(1, Math.round(listed * 0.8))}` : "e.g. 80"} value={amount}
+            aria-invalid={Boolean(touched && amountProblem)} aria-describedby="price-offer-hint"
+            onBlur={() => setTouched(true)} onChange={event => { setAmount(event.target.value); setProblem(""); }} /></span></label>
+        {suggestions.length > 0 && <div className="offer-suggestions" role="group" aria-label="Suggested offers">
+          {suggestions.map(item => <button key={item.percent} type="button" className="offer-chip" aria-pressed={parsed === item.value}
+            onClick={() => { setAmount(String(item.value)); setTouched(true); setProblem(""); }}>{currency(item.value)}<small>{item.percent}% less</small></button>)}
+        </div>}
+        <p className="offer-form-hint" id="price-offer-hint" role={touched && amountProblem ? "alert" : undefined} data-state={touched && amountProblem ? "error" : "info"}>
+          {touched && amountProblem ? amountProblem : difference}</p>
         <label>{scope ? "What does this price include?" : <span>Note <span className="label-hint">(optional)</span></span>}
           <textarea id="price-offer-message" rows={2} maxLength={500} value={note} onChange={event => setNote(event.target.value)} /></label>
       </>}
       <p className="settings-feedback" id="price-offer-feedback" role="alert" data-state="error" hidden={!problem}>{problem}</p>
-      <button className="button button-primary modal-submit" id="price-offer-submit" type="submit" disabled={sending}>{sending ? "Sending…" : form.quote ? "Send quote" : "Send offer"}</button>
+      <button className="button button-primary modal-submit" id="price-offer-submit" type="submit" disabled={sending || (!form.quote && Boolean(amountProblem))}>{sending ? "Sending…" : form.quote ? "Send quote" : "Send offer"}</button>
     </form>
   );
 }

@@ -24,7 +24,7 @@ function conversationTime(message: Message | undefined): string {
 
 // Optional extra content above the thread (the price line), inside the timeline
 // (price offer cards) and behind the + button, supplied by the negotiation feature.
-export type ChatAction = { key: string; label: string; hint: string; onSelect(): void };
+export type ChatAction = { key: string; label: string; hint: string; disabled?: boolean; onSelect(): void };
 export type ChatExtras = {
   panel?(chat: Chat): ReactNode;
   timeline?(chat: Chat): { createdAt: string; key: string; node: ReactNode }[];
@@ -259,7 +259,7 @@ function ChatThread({ chat, extras }: { chat: Chat; extras: ChatExtras }) {
       <Modal id="chat-actions" className="chat-price-sheet" open={actionsOpen} onClose={() => setActionsOpen(false)} labelledBy="chat-actions-title">
         <h2 id="chat-actions-title">With {chat.name}</h2>
         <div className="chat-action-list">{actions.map(action => (
-          <button key={action.key} type="button" data-chat-action={action.key} onClick={() => { setActionsOpen(false); action.onSelect(); }}><strong>{action.label}</strong><small>{action.hint}</small></button>))}</div>
+          <button key={action.key} type="button" data-chat-action={action.key} disabled={action.disabled} onClick={() => { setActionsOpen(false); action.onSelect(); }}><strong>{action.label}</strong><small>{action.hint}</small></button>))}</div>
       </Modal>
       {menu && <ContextMenu x={menu.x} y={menu.y} onAction={menuAction} />}
     </>

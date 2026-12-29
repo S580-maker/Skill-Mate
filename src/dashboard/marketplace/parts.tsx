@@ -88,7 +88,7 @@ export function ProviderCard({ provider }: { provider: Entry }) {
         <h3><button type="button" onClick={showProfile}>{provider.service}</button></h3><p className="provider-description">{provider.description}</p>
         <div className="provider-card-person"><button className="provider-profile-trigger" type="button" aria-label={`View ${provider.name}’s provider profile`} onClick={showProfile}><Avatar provider={provider} /></button><span><strong>{provider.name}</strong><small>{provider.verified && <><i className="verified-dot">✓</i> Campus verified · </>}{provider.campus}</small></span></div>
         {detail && <p className="service-delivery-label">{detail}</p>}
-        <div className="provider-card-footer"><span className="price">{priceLabel(provider)}</span>
+        <div className="provider-card-footer"><span className="price">{priceLabel(provider)}{provider.negotiationMode !== "fixed" && <small className="negotiable-label">Negotiable</small>}</span>
           {!own && <span className="card-actions">
             <button type="button" className="icon-button card-message" aria-label={`Message ${provider.name}`} onClick={() => void openWith(provider.id, provider.name)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12 7.7L3 21l1.8-6A8.5 8.5 0 1 1 21 11.5Z" /><path d="M8 11h8" /></svg></button>
             <button type="button" className="button button-small button-primary" onClick={() => openBooking(provider.id, provider.serviceId)}>{provider.priceType === "range" ? "Request a quote" : "Request booking"}</button>

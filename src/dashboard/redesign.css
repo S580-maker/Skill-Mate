@@ -307,3 +307,75 @@ body.mobile-keyboard-open dialog.app-modal[open] { bottom: var(--mobile-nav-view
   .provider-summary, .growth-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .provider-stat, .growth-metrics article, .payout-wallet-metrics article { padding: 14px 16px; }
 }
+
+/* inDrive-simple negotiation: suggested amounts, live hint, withdraw */
+.offer-suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
+.offer-chip { display: grid; min-height: 48px; flex: 1; place-items: center; padding: 6px 10px; border: 1px solid var(--control-border); border-radius: 999px; color: var(--dark); background: var(--surface); font: inherit; font-weight: 700; cursor: pointer; }
+.offer-chip small { color: var(--muted); font-size: 11px; font-weight: 600; }
+.offer-chip[aria-pressed="true"] { border-color: var(--main); color: var(--main); background: var(--main-soft); }
+.offer-form-hint { min-height: 20px; margin: -6px 0 0; color: var(--muted); font-size: 13px; font-weight: 600; }
+.offer-form-hint[data-state="error"] { color: var(--danger); }
+.offer-saved { color: #0f6b38; font-size: 13px; font-weight: 700; }
+:root[data-theme="dark"] .offer-saved { color: #8be0b4; }
+.offer-waiting { color: var(--muted); font-size: 12px; }
+.offer-withdraw { justify-self: start; margin-top: 8px; }
+.offer-withdraw-confirm p { margin: 8px 0 0; font-size: 14px; font-weight: 600; }
+.offer-actions-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.negotiable-label { display: block; color: var(--main); font-size: 11px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+.detail-negotiation-hint { display: block; flex-basis: 100%; color: var(--muted); font-size: 12px; }
+.booking-date-error { margin: 0; color: var(--danger); font-size: 13px; font-weight: 600; }
+.chat-action-list button:disabled { opacity: .65; cursor: default; }
+
+/* Squash-and-stretch + stagger: small, springy answers to taps.
+   Everything sits behind prefers-reduced-motion, so it vanishes for
+   people who ask their phone for less movement. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Offer cards land with a soft squash, from the sender's side. */
+  .offer-card { transform-origin: 12% 100%; animation: offer-in 340ms cubic-bezier(.2, .9, .3, 1.2); }
+  .offer-card.offer-mine { transform-origin: 88% 100%; }
+  .offer-card[data-status="agreed"] { animation: offer-agreed 420ms cubic-bezier(.2, .9, .3, 1.25); }
+  /* Chips pop in one after another, then squash under the finger. */
+  .offer-chip { transition: transform 140ms cubic-bezier(.2, .9, .3, 1.4), border-color 140ms, background-color 140ms; animation: chip-in 300ms cubic-bezier(.2, .9, .3, 1.3) backwards; }
+  .offer-chip:nth-child(2) { animation-delay: 45ms; }
+  .offer-chip:nth-child(3) { animation-delay: 90ms; }
+  .offer-chip:active { transform: scale(1.06, .88); }
+  .offer-chip[aria-pressed="true"] { animation: chip-pop 260ms cubic-bezier(.2, .9, .3, 1.5); }
+  /* Accept / Counter / Decline / Withdraw squash instead of just shrinking. */
+  .offer-actions .button:active:not(:disabled), .offer-withdraw:active:not(:disabled) { transform: scale(1.05, .9); }
+  /* The + turns and squashes when tapped... */
+  .chat-plus svg { transition: transform 220ms cubic-bezier(.2, .9, .3, 1.4); }
+  .chat-plus:active svg { transform: rotate(45deg) scale(1.15, .85); }
+  /* ...and its menu items stagger in, each with a little squash. */
+  dialog.app-modal[open] .chat-action-list button { animation: action-in 320ms cubic-bezier(.2, .9, .3, 1.25) backwards; }
+  dialog.app-modal[open] .chat-action-list button:nth-child(2) { animation-delay: 50ms; }
+  dialog.app-modal[open] .chat-action-list button:nth-child(3) { animation-delay: 100ms; }
+  dialog.app-modal[open] .chat-action-list button:nth-child(4) { animation-delay: 150ms; }
+  .chat-action-list button:active:not(:disabled) { transform: scale(1.02, .94); }
+}
+@keyframes offer-in {
+  0% { opacity: 0; transform: translateY(14px) scale(.92, 1.06); }
+  55% { opacity: 1; transform: translateY(-2px) scale(1.03, .96); }
+  78% { transform: translateY(0) scale(.99, 1.015); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes offer-agreed {
+  0% { transform: scale(.94, 1.05); }
+  45% { transform: scale(1.045, .95); }
+  72% { transform: scale(.99, 1.02); }
+  100% { transform: none; }
+}
+@keyframes chip-in {
+  0% { opacity: 0; transform: translateY(10px) scale(.9, 1.08); }
+  60% { opacity: 1; transform: translateY(-1px) scale(1.04, .94); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes chip-pop {
+  0% { transform: scale(1.08, .88); }
+  55% { transform: scale(.97, 1.05); }
+  100% { transform: none; }
+}
+@keyframes action-in {
+  0% { opacity: 0; transform: translateY(16px) scale(.96, 1.04); }
+  60% { opacity: 1; transform: translateY(-2px) scale(1.015, .97); }
+  100% { opacity: 1; transform: none; }
+}
