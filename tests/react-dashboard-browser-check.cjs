@@ -420,7 +420,7 @@ async function main() {
       await click("#price-offer-submit");
       await shows(".offer-card", "Your offer");
       console.log(`  An offer takes ${((Date.now() - began) / 1000).toFixed(1)} s of taps`);
-      await shows(".price-line", "Waiting for a reply");
+      await shows(".price-line", "Waiting for Kwame Asante");
       const [round] = db.tables.price_negotiations;
       const reply = async (amount, status) => {
         db.tables.price_offers.find(row => row.status === "pending").status = status;
