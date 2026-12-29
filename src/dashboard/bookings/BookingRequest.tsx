@@ -214,6 +214,10 @@ export function BookingRequestProvider({ children }: { children: ReactNode }) {
         : slots.state === "failed" ? `${slots.error} Change the date to retry.`
           : slots.list.length ? `Times use ${timezone}. These are available now; your provider still confirms your request.`
             : "No appointments on this date. Try another day or message the provider.";
+  const appointment = hasSchedule ? draft.slot ? new Date(draft.slot) : null : parseLocalAppointment(draft.date, draft.time);
+  const pastAppointment = !quote && Boolean(appointment && appointment <= new Date());
+  const appointmentLabel = appointment && !Number.isNaN(appointment.getTime())
+    ? appointment.toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
   const formatter = timezone ? new Intl.DateTimeFormat(undefined, { timeZone: timezone, hour: "numeric", minute: "2-digit" }) : null;
 
   return (
@@ -230,7 +234,8 @@ export function BookingRequestProvider({ children }: { children: ReactNode }) {
             {status.text}{status.retry && <button type="button" className="button button-small button-outline" onClick={() => form.current?.requestSubmit()}>Retry request</button>}
           </div>
           <section className="booking-service-summary" aria-live="polite">
-            <div className="booking-service-copy"><span className="booking-field-kicker">Service</span><strong id="booking-summary-service">{service.title}</strong><small id="booking-provider-name">{provider?.name || ""}</small></div>
+            <div className="booking-service-copy"><span className="booking-field-kicker">Service</span><strong id="booking-summary-service">{service.title}</strong><small id="booking-provider-name">{provider?.name || ""}</small>
+              {!quote && appointmentLabel && <small id="booking-summary-when">{appointmentLabel}{locationValue(draft.locationType, draft.location) ? ` · ${locationValue(draft.locationType, draft.location)}` : ""}</small>}</div>
             <div className="booking-price-copy">
               <span id="booking-price-label">{agreement ? "Agreed price" : quote ? "Estimated range" : "Listed price"}</span>
               <strong id="booking-price">{agreement ? currency(agreement.agreedPrice) : priceLabel(service)}</strong>
@@ -253,18 +258,21 @@ export function BookingRequestProvider({ children }: { children: ReactNode }) {
               <label>Preferred date<input id="booking-date" type="date" required={!quote} min={localDateInputValue()} value={draft.date} aria-describedby="booking-availability-note" onChange={event => update({ date: event.target.value, slot: "" })} /></label>
               <label hidden={hasSchedule}>Preferred time<input id="booking-time" type="time" required={!quote && !hasSchedule} value={draft.time} aria-describedby="booking-availability-note" onChange={event => update({ time: event.target.value })} /></label>
             </div>
+            {pastAppointment && <p className="booking-date-error" role="alert">That date and time has passed. Choose a future date and time.</p>}
             <label className="booking-slot-label" id="booking-slot-label" hidden={!hasSchedule}>Available appointments
               <select id="booking-slot" required={hasSchedule && !quote} value={draft.slot} onChange={event => update({ slot: event.target.value })}>
                 <option value="">Choose a time</option>
                 {slots.list.map(slot => <option key={slot.starts_at} value={slot.starts_at}>{formatter?.format(new Date(slot.starts_at))} · {slot.duration_minutes} min</option>)}
               </select>
             </label>
-            <label className="booking-location-label">Location
-              <select id="booking-location-type" required={!quote} aria-controls="booking-location-details" value={draft.locationType} onChange={event => update({ locationType: event.target.value })}>
-                <option value="">Choose a location</option>
-                {locationChoices(service).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
-            </label>
+            {locationChoices(service).length === 1
+              ? <p className="booking-location-label">Location<strong id="booking-location-type">{locationChoices(service)[0][1]}</strong></p>
+              : <label className="booking-location-label">Location
+                <select id="booking-location-type" required={!quote} aria-controls="booking-location-details" value={draft.locationType} onChange={event => update({ locationType: event.target.value })}>
+                  <option value="">Choose a location</option>
+                  {locationChoices(service).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>}
             <label id="booking-location-details" className="booking-location-details" hidden={draft.locationType !== "other"}>Location details
               <input id="booking-location" maxLength={493} placeholder="Building, area or meeting point" required={draft.locationType === "other" && !quote} value={draft.location} onChange={event => update({ location: event.target.value })} />
             </label>
@@ -278,11 +286,11 @@ export function BookingRequestProvider({ children }: { children: ReactNode }) {
           </details>
           {agreement && <label className="booking-confirm-check" id="booking-confirm-label"><input id="booking-confirm-details" type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /><span>I’ve reviewed the agreed service scope and price. I understand this is a request and the provider still needs to confirm.</span></label>}
           {!quote && negotiable && !agreement && <div id="booking-negotiation-option" className="booking-negotiation-option">
-            <button id="booking-negotiate" className="booking-inline-link" type="button" onClick={() => { close(); negotiate(target.providerId, service.id); }}>{priceLabel(service)} · <span>Negotiate</span></button>
+            <button id="booking-negotiate" className="booking-inline-link" type="button" onClick={() => { close(); negotiate(target.providerId, service.id); }}>{priceLabel(service)} · <span>Negotiate — propose your price</span></button>
           </div>}
           <footer className="booking-submit-footer">
             <p className="booking-availability-note" id="booking-availability-note">{slotNote}</p>
-            <button className="button button-primary modal-submit" id="booking-submit" type="submit">{quote ? "Request a Quote" : "Send Booking Request"}</button>
+            <button className="button button-primary modal-submit" id="booking-submit" type="submit" disabled={pastAppointment}>{quote ? "Request a Quote" : "Send Booking Request"}</button>
           </footer>
         </form>}
       </dialog>
