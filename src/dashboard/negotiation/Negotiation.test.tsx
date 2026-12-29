@@ -124,8 +124,12 @@ test("+ then Make an offer sends one offer, however often Send is tapped", async
   expect(text(".price-line-status")).toBe("Waiting for Kofi Boateng");
   expect(text(".offer-context")).toBe("Logo design · GH₵ 100 listed · GH₵ 20 below listed price");
   expect(text(".offer-waiting")).toContain("We’ll notify you when they reply");
-  // One offer waits at a time, so there is nothing left behind the +.
-  expect(document.querySelector(".chat-plus")).toBeNull();
+  // One offer waits at a time: behind the + there is only the disabled
+  // pending notice, no second "Make an offer".
+  plus();
+  expect(action("offer")).toBeNull();
+  expect(action("offer-pending")?.disabled).toBe(true);
+  expect(action("offer-pending")?.textContent).toContain("Offer pending — waiting for Kofi Boateng");
 });
 
 test("the price line's Negotiate opens the same sheet; bad prices stay in it", async () => {
