@@ -307,3 +307,21 @@ body.mobile-keyboard-open dialog.app-modal[open] { bottom: var(--mobile-nav-view
   .provider-summary, .growth-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .provider-stat, .growth-metrics article, .payout-wallet-metrics article { padding: 14px 16px; }
 }
+
+/* inDrive-simple negotiation: suggested amounts, live hint, withdraw */
+.offer-suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
+.offer-chip { display: grid; min-height: 48px; flex: 1; place-items: center; padding: 6px 10px; border: 1px solid var(--control-border); border-radius: 999px; color: var(--dark); background: var(--surface); font: inherit; font-weight: 700; cursor: pointer; }
+.offer-chip small { color: var(--muted); font-size: 11px; font-weight: 600; }
+.offer-chip[aria-pressed="true"] { border-color: var(--main); color: var(--main); background: var(--main-soft); }
+.offer-form-hint { min-height: 20px; margin: -6px 0 0; color: var(--muted); font-size: 13px; font-weight: 600; }
+.offer-form-hint[data-state="error"] { color: var(--danger); }
+.offer-saved { color: #0f6b38; font-size: 13px; font-weight: 700; }
+:root[data-theme="dark"] .offer-saved { color: #8be0b4; }
+.offer-waiting { color: var(--muted); font-size: 12px; }
+.offer-withdraw { justify-self: start; margin-top: 8px; }
+.offer-withdraw-confirm p { margin: 8px 0 0; font-size: 14px; font-weight: 600; }
+.offer-actions-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.negotiable-label { display: block; color: var(--main); font-size: 11px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+.detail-negotiation-hint { display: block; flex-basis: 100%; color: var(--muted); font-size: 12px; }
+.booking-date-error { margin: 0; color: var(--danger); font-size: 13px; font-weight: 600; }
+.chat-action-list button:disabled { opacity: .65; cursor: default; }
